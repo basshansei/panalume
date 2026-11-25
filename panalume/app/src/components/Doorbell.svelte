@@ -8,15 +8,18 @@
   import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { app } from '../lib/config.svelte.js';
-  import { states, send, callService } from '../lib/ha.svelte.js';
-  import { doorbell, doorbellConfig, openDoorbell, closeDoorbell, doorbellOffHere } from '../lib/doorbell.svelte.js';
+  import { states, callService } from '../lib/ha.svelte.js';
+  import { webrtc, pressFor } from '../lib/webrtc.js';
+  import { doorbell, doorbellConfig, popupConfig, openDoorbell, closeDoorbell, doorbellOffHere } from '../lib/doorbell.svelte.js';
 
-  const cfg = $derived(doorbellConfig());
+  // Ring detection needs the pop-up switched on; an open pop-up (also from a card) uses popupConfig.
+  const ringCfg = $derived(doorbellConfig());
+  const cfg = $derived(doorbell.open ? popupConfig() : null);
 
   // ---- ring detection: a new state on the event entity with a matching event type ----
   let lastSeen;
   $effect(() => {
-    const d = cfg;
+    const d = ringCfg;
     if (!d?.event) return;
     const s = states.get(d.event);
     if (!s) return;
@@ -38,76 +41,23 @@
   let hasMic = $state(false);
   let sound = $state(false);
   let talk = $state(false);
-  let ws, pc, mic;
-  let gen = 0; // a newer connect or a close makes older async steps give up
+  let live = null;
 
   function teardown() {
-    gen++;
-    try { ws?.close(); } catch {}
-    try { pc?.close(); } catch {}
-    for (const tr of mic?.getTracks() || []) tr.stop();
-    ws = pc = mic = null;
+    live?.stop();
+    live = null;
     if (video) video.srcObject = null;
     status = 'idle'; problem = ''; hasMic = false; sound = false; talk = false;
   }
 
-  async function connect(stream) {
+  function connect(stream) {
     teardown();
-    const my = gen;
-    status = 'connecting';
-    let path;
-    try {
-      path = (await send({ type: 'auth/sign_path', path: '/api/webrtc/ws' })).path;
-    } catch {
-      status = 'error'; problem = 'Keine Verbindung zur WebRTC-Integration'; return;
-    }
-    if (my !== gen) return;
-    // Microphone first (send-only, muted until Sprechen), as the webrtc-camera card does.
-    try {
-      mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch {
-      mic = null;
-    }
-    if (my !== gen) { for (const tr of mic?.getTracks() || []) tr.stop(); mic = null; return; }
-    const conn = new RTCPeerConnection({ bundlePolicy: 'max-bundle', iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-    pc = conn;
-    for (const tr of mic?.getAudioTracks() || []) { tr.enabled = false; conn.addTransceiver(tr, { direction: 'sendonly' }); }
-    hasMic = !!mic?.getAudioTracks().length;
-    conn.addTransceiver('video', { direction: 'recvonly' });
-    conn.addTransceiver('audio', { direction: 'recvonly' });
-    const remote = new MediaStream();
-    conn.ontrack = (ev) => {
-      remote.addTrack(ev.track);
-      if (video && video.srcObject !== remote) { video.srcObject = remote; video.play?.().catch(() => {}); }
-    };
-    conn.onconnectionstatechange = () => {
-      if (pc !== conn) return;
-      if (conn.connectionState === 'connected') status = 'live';
-      else if (conn.connectionState === 'failed') { status = 'error'; problem = 'Verbindung zur Kamera fehlgeschlagen (VPN aktiv?)'; }
-    };
-    const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}&url=${encodeURIComponent(stream)}`;
-    const sock = new WebSocket(url);
-    ws = sock;
-    const out = (m) => sock.readyState === WebSocket.OPEN && sock.send(JSON.stringify(m));
-    sock.onopen = async () => {
-      conn.onicecandidate = (ev) => out({ type: 'webrtc/candidate', value: ev.candidate ? ev.candidate.candidate : '' });
-      try {
-        const offer = await conn.createOffer();
-        await conn.setLocalDescription(offer);
-        out({ type: 'webrtc/offer', value: offer.sdp });
-      } catch (e) {
-        status = 'error'; problem = 'WebRTC wird hier nicht unterstützt';
-      }
-    };
-    sock.onmessage = (ev) => {
-      if (typeof ev.data !== 'string') return;
-      let msg;
-      try { msg = JSON.parse(ev.data); } catch { return; }
-      if (msg.type === 'webrtc/answer') conn.setRemoteDescription({ type: 'answer', sdp: msg.value }).catch((e) => console.warn('doorbell answer', e));
-      else if (msg.type === 'webrtc/candidate' && msg.value) conn.addIceCandidate({ candidate: msg.value, sdpMid: '0' }).catch((e) => console.warn('doorbell candidate', e));
-      else if (msg.type === 'error') { status = 'error'; problem = String(msg.value || 'Fehler vom Kamera-Server'); }
-    };
-    sock.onerror = () => { if (ws === sock && status !== 'live') { status = 'error'; problem = 'Kamera-Server nicht erreichbar'; } };
+    live = webrtc(stream, {
+      mic: true,
+      onstate: (s, p) => { status = s; problem = p; },
+      onmic: (m) => (hasMic = m),
+      ontrack: (ms) => { if (video && video.srcObject !== ms) { video.srcObject = ms; video.play?.().catch(() => {}); } },
+    });
   }
 
   // (Re)connect when the pop-up opens or the stream setting changes; nothing else.
@@ -131,8 +81,7 @@
   }
   let talkTimer;
   function setTalk(on) {
-    talk = on && hasMic;
-    for (const tr of mic?.getAudioTracks() || []) tr.enabled = talk;
+    talk = !!live?.talk(on && hasMic);
     clearTimeout(talkTimer);
     if (talk) {
       if (!sound) setSound(true);
@@ -142,12 +91,8 @@
 
   // ---- door and light ----
   function press(id) {
-    if (!id) return;
-    const dom = id.split('.')[0];
-    if (dom === 'button' || dom === 'input_button') callService(dom, 'press', {}, { entity_id: id });
-    else if (dom === 'lock') callService('lock', 'open', {}, { entity_id: id });
-    else if (dom === 'script') callService('script', 'turn_on', {}, { entity_id: id });
-    else callService('homeassistant', 'toggle', {}, { entity_id: id });
+    const [d, sv] = pressFor(id) || [];
+    if (d) callService(d, sv, {}, { entity_id: id });
   }
   // Two taps to open the door: the first arms the button for a few seconds.
   let armed = $state(false);

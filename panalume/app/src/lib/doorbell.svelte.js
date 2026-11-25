@@ -13,10 +13,18 @@ export function doorbellConfig() {
   return { ...DOORBELL_DEFAULTS, ...d };
 }
 
-export const doorbell = $state({ open: false, reason: '', at: 0 });
+export const doorbell = $state({ open: false, reason: '', at: 0, over: null });
 
-export function openDoorbell(reason = 'manual') {
+/** What the open pop-up uses: its settings, with a card's own choices on top. Works
+ *  for a pop-up opened from a card even when the ring pop-up itself is switched off. */
+export function popupConfig() {
+  const over = Object.fromEntries(Object.entries(doorbell.over || {}).filter(([, v]) => v));
+  return { ...DOORBELL_DEFAULTS, ...(app.config?.doorbell || {}), ...over };
+}
+
+export function openDoorbell(reason = 'manual', over = null) {
   doorbell.reason = reason;
+  doorbell.over = over;
   doorbell.at = Date.now();
   doorbell.open = true;
 }

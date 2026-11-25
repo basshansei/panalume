@@ -69,7 +69,7 @@
     } else if (kind === 'more-info' && entity) app.popup = { entity };
     else if (kind === 'fullscreen' && entity?.startsWith('camera.')) app.popup = { camera: entity, name: t(card.props?.name) };
     else if (kind === 'fullscreen' && entity) app.popup = { entity };
-    else if (kind === 'doorbell') openDoorbell('manual');
+    else if (kind === 'doorbell') openDoorbell('manual', card.type === 'doorbell' ? { stream: t(card.props?.stream), open: t(card.props?.open), light: t(card.props?.light), title: t(card.props?.name) } : null);
     else if (kind === 'popup') app.popup = { cards: act.cards || [], title: act.title };
     else if (kind === 'navigate' && act.view) setView(act.view);
     else if (kind === 'back') viewBack();

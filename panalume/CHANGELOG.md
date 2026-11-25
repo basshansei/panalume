@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.1-tuer.2
+
+- **Neue Karte „Doorbell“** (Hinzufügen → Media): Bild vom letzten Läuten (oder Live-Video), wann es zuletzt geläutet hat, und Tasten Live / Licht / Öffnen. Leuchtet eine Minute lang rot, wenn es läutet. Tippen öffnet das Klingel-Pop-up mit Ton und Sprechen. Findet DoorBird-Entitäten selbst; leere Felder nehmen die Einstellungen des Pop-ups.
+- Das Pop-up lässt sich von einer Karte aus auch öffnen, wenn das automatische Klingel-Pop-up ausgeschaltet ist.
+- Klarere Felder unter Layout → Doorbell (keine grauen Beispielwerte mehr, die wie ausgefüllt aussehen).
+
 ## 0.41.1-tuer.1
 
 - **Klingel-Pop-up.** Wenn die Türklingel (eine Event-Entität, z. B. DoorBird „ring“) auslöst, öffnet sich auf jedem Bildschirm ein Vollbild-Pop-up mit Live-Bild und Ton über WebRTC (go2rtc / WebRTC Camera), einer Sprechtaste, Nachtlicht und „Tür öffnen“ (zweimal tippen). Es schließt nach einstellbarer Zeit ohne Berührung, nicht während gesprochen wird. Einstellungen unter Bearbeiten → Layout → Doorbell, pro Bildschirm abschaltbar; eine Karte kann es mit der Aktion „doorbell“ auch von Hand öffnen.

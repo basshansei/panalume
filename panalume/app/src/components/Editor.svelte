@@ -15,8 +15,8 @@
   function setDb(key, v) { app.config.doorbell = { ...DOORBELL_DEFAULTS, ...app.config.doorbell, [key]: v }; changed(); }
   const DOOR_FIELDS = [
     { key: 'event', label: 'Doorbell (event entity)', type: 'entity', domain: 'event', hint: 'e.g. the DoorBird doorbell event. The pop-up opens when it fires.' },
-    { key: 'event_types', label: 'Event types that ring (comma-separated, blank = any)', type: 'text', placeholder: 'ring' },
-    { key: 'stream', label: 'Camera stream (go2rtc name in the WebRTC Camera integration)', type: 'text', placeholder: 'doorbird', hint: 'Live video, sound and talking over WebRTC. Works inside Home Assistant (sidebar / app), not on the direct port.' },
+    { key: 'event_types', label: 'Event types that ring (comma-separated, blank = any)', type: 'text', hint: 'DoorBird: ring' },
+    { key: 'stream', label: 'Camera stream (go2rtc name in the WebRTC Camera integration)', type: 'text', hint: 'e.g. doorbird. Live video, sound and talking over WebRTC. Works inside Home Assistant (sidebar / app), not on the direct port.' },
     { key: 'open', label: 'Door opener (button, lock or switch)', type: 'entity', domain: ['button', 'input_button', 'lock', 'switch', 'script'] },
     { key: 'light', label: 'Night light (optional)', type: 'entity', domain: ['button', 'input_button', 'light', 'switch', 'script'] },
     { key: 'title', label: 'Title', type: 'text' },
