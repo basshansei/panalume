@@ -5,9 +5,14 @@
 //
 // const live = webrtc('doorbird', { mic: true, ontrack, onstate, onmic });
 // live.talk(true) unmutes the microphone; live.stop() ends it all.
+//
+// Go easy on the doorbell: go2rtc shares one connection to the camera between all
+// viewers, but the doorbell's talk-back channel opens as soon as a viewer offers a
+// microphone. So pictures and sound use a receive-only connection, and talking gets
+// its own send-only one (recv: false) for as long as the talk button is on.
 import { send } from './ha.svelte.js';
 
-export function webrtc(stream, { mic = false, ontrack, onstate, onmic } = {}) {
+export function webrtc(stream, { mic = false, recv = true, ontrack, onstate, onmic } = {}) {
   let stopped = false;
   let ws, pc, micStream;
   const state = (s, problem = '') => !stopped && onstate?.(s, problem);
@@ -48,8 +53,11 @@ export function webrtc(stream, { mic = false, ontrack, onstate, onmic } = {}) {
     }
     for (const tr of micStream?.getAudioTracks() || []) { tr.enabled = false; conn.addTransceiver(tr, { direction: 'sendonly' }); }
     onmic?.(!!micStream?.getAudioTracks().length);
-    conn.addTransceiver('video', { direction: 'recvonly' });
-    conn.addTransceiver('audio', { direction: 'recvonly' });
+    if (mic && !micStream?.getAudioTracks().length && !recv) { stop(); return; }
+    if (recv) {
+      conn.addTransceiver('video', { direction: 'recvonly' });
+      conn.addTransceiver('audio', { direction: 'recvonly' });
+    }
     const remote = new MediaStream();
     conn.ontrack = (ev) => { remote.addTrack(ev.track); if (!stopped) ontrack?.(remote); };
     conn.onconnectionstatechange = () => {

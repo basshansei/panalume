@@ -38,7 +38,7 @@
   import { haImage, callService } from '../lib/ha.svelte.js';
   import { clock } from '../lib/clock.svelte.js';
   import { app } from '../lib/config.svelte.js';
-  import { doorbell, openDoorbell, DOORBELL_DEFAULTS } from '../lib/doorbell.svelte.js';
+  import { doorbell, openDoorbell, DOORBELL_DEFAULTS, saverOn } from '../lib/doorbell.svelte.js';
   import { webrtc, pressFor } from '../lib/webrtc.js';
   let { props, w = 400, h = 320 } = $props();
   const show = (k) => !props.hide?.[k];
@@ -62,7 +62,9 @@
   const imgSrc = $derived.by(() => {
     if (!pic) return '';
     if (pic.entity_id.startsWith('image.')) return haImage(pic.attributes.entity_picture);
-    return `ha/api/camera_proxy/${pic.entity_id}?t=${Math.floor(clock.now / 15000)}`;
+    // A camera snapshot only when the card appears and after each ring, not on a timer,
+    // so the doorbell isn't asked for pictures all day.
+    return `ha/api/camera_proxy/${pic.entity_id}?t=${encodeURIComponent(ev?.state || '')}`;
   });
 
   // Live video on the card: muted, no microphone; paused while the pop-up is open.
@@ -70,7 +72,11 @@
   let status = $state('');
   let problem = $state('');
   let sound = $state(false);
-  const wantLive = $derived(show('picture') && props.show === 'live' && !!stream && !doorbell.open && !app.editing);
+  // Not while the pop-up is open, the page is hidden, or the screensaver is up, so the
+  // doorbell isn't streaming to a screen nobody looks at.
+  let visible = $state(document.visibilityState === 'visible');
+  $effect(() => { const f = () => (visible = document.visibilityState === 'visible'); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); });
+  const wantLive = $derived(show('picture') && props.show === 'live' && !!stream && !doorbell.open && !app.editing && visible && !saverOn());
   $effect(() => {
     if (!wantLive) return;
     const s = stream;

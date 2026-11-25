@@ -7,7 +7,7 @@
   import PhotoFrame from '../cards/PhotoFrame.svelte';
   import { app } from '../lib/config.svelte.js';
   import { param } from '../lib/params.js';
-  import { doorbell } from '../lib/doorbell.svelte.js';
+  import { doorbell, setSaverOn } from '../lib/doorbell.svelte.js';
 
   const saverParam = Number(param('saver'));
   const L = $derived(app.config?.layouts[app.device] || {});
@@ -21,6 +21,7 @@
     const i = setInterval(() => { if (Date.now() - lastTouch >= mins * 60e3) on = true; }, 5e3);
     return () => clearInterval(i);
   });
+  $effect(() => setSaverOn(on));
   // The doorbell pop-up wakes the screen.
   $effect(() => { if (doorbell.open) { on = false; lastTouch = Date.now(); } });
   function wake(e) {

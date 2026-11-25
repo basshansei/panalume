@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.1-tuer.3
+
+- **Schont den DoorBird.** Bild und Ton laufen über eine reine Empfangs-Verbindung; der Sprechkanal zum DoorBird wird erst beim Drücken von „Sprechen“ aufgebaut und beim Loslassen wieder geschlossen (vorher blieb er offen, solange das Pop-up offen war).
+- Live-Video auf der Karte pausiert, wenn das Pop-up offen ist, die Seite im Hintergrund liegt oder der Bildschirmschoner läuft.
+- Kamera-Schnappschüsse auf der Karte nur beim Öffnen und nach jedem Läuten, nicht mehr alle 15 Sekunden.
+
 ## 0.41.1-tuer.2
 
 - **Neue Karte „Doorbell“** (Hinzufügen → Media): Bild vom letzten Läuten (oder Live-Video), wann es zuletzt geläutet hat, und Tasten Live / Licht / Öffnen. Leuchtet eine Minute lang rot, wenn es läutet. Tippen öffnet das Klingel-Pop-up mit Ton und Sprechen. Findet DoorBird-Entitäten selbst; leere Felder nehmen die Einstellungen des Pop-ups.

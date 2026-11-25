@@ -47,3 +47,9 @@ export function doorbellEntities() {
   const d = doorbellConfig();
   return d ? [d.event, d.open, d.light].filter(Boolean) : [];
 }
+
+// Whether the screensaver is covering the dashboard (set by the Screensaver), so live
+// pictures can pause.
+const saver = $state({ on: false });
+export const saverOn = () => saver.on;
+export function setSaverOn(on) { saver.on = !!on; }

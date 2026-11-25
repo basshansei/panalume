@@ -35,27 +35,36 @@
   });
 
   // ---- WebRTC ----
+  // Watching and listening: one receive-only connection while the pop-up is open.
+  // Talking: a second, send-only connection with the microphone, only while Sprechen
+  // is on, so the doorbell's talk-back channel isn't held open the whole time.
   let video = $state();
   let status = $state('idle'); // idle | connecting | live | error
   let problem = $state('');
-  let hasMic = $state(false);
+  let hasMic = $state(!!navigator.mediaDevices?.getUserMedia);
   let sound = $state(false);
   let talk = $state(false);
-  let live = null;
+  let talkState = $state(''); // '' | connecting | live | error
+  let live = null, talker = null;
+
+  function stopTalker() {
+    talker?.stop();
+    talker = null;
+    talkState = '';
+  }
 
   function teardown() {
+    stopTalker();
     live?.stop();
     live = null;
     if (video) video.srcObject = null;
-    status = 'idle'; problem = ''; hasMic = false; sound = false; talk = false;
+    status = 'idle'; problem = ''; sound = false; talk = false;
   }
 
   function connect(stream) {
     teardown();
     live = webrtc(stream, {
-      mic: true,
       onstate: (s, p) => { status = s; problem = p; },
-      onmic: (m) => (hasMic = m),
       ontrack: (ms) => { if (video && video.srcObject !== ms) { video.srcObject = ms; video.play?.().catch(() => {}); } },
     });
   }
@@ -81,12 +90,19 @@
   }
   let talkTimer;
   function setTalk(on) {
-    talk = !!live?.talk(on && hasMic);
     clearTimeout(talkTimer);
-    if (talk) {
-      if (!sound) setSound(true);
-      talkTimer = setTimeout(() => setTalk(false), Math.max(10, Number(cfg?.talk_secs) || 180) * 1000);
-    }
+    stopTalker();
+    talk = !!on && !!cfg?.stream;
+    if (!talk) return;
+    if (!sound) setSound(true);
+    talkState = 'connecting';
+    const t = webrtc(cfg.stream, {
+      mic: true, recv: false,
+      onmic: (m) => { if (!m && talker === t) { hasMic = false; talk = false; stopTalker(); } },
+      onstate: (s) => { if (talker !== t) return; talkState = s; if (s === 'live') t.talk(true); if (s === 'error') { talk = false; stopTalker(); } },
+    });
+    talker = t;
+    talkTimer = setTimeout(() => setTalk(false), Math.max(10, Number(cfg?.talk_secs) || 180) * 1000);
   }
 
   // ---- door and light ----
@@ -125,7 +141,7 @@
   });
 
   function close() {
-    setTalk(false);
+    clearTimeout(talkTimer);
     closeDoorbell();
   }
 
@@ -159,7 +175,7 @@
         <Icon icon={sound ? 'mdi:volume-high' : 'mdi:volume-off'} size="1.8em" /><span>{sound ? 'Ton an' : 'Ton'}</span>
       </button>
       <button class:on={talk} class="red" disabled={!hasMic} onclick={() => setTalk(!talk)}>
-        <Icon icon={talk ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.8em" /><span>{talk ? 'Sprechen aktiv' : hasMic ? 'Sprechen' : 'Kein Mikrofon'}</span>
+        <Icon icon={talk ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.8em" /><span>{talk ? (talkState === 'live' ? 'Sprechen aktiv' : 'Verbinde…') : hasMic ? 'Sprechen' : 'Kein Mikrofon'}</span>
       </button>
       {#if cfg.light}
         <button class="amber" onclick={() => press(cfg.light)}>
