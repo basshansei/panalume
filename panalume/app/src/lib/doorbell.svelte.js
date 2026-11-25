@@ -1,0 +1,41 @@
+// Doorbell pop-up: when the doorbell's event entity fires (e.g. a DoorBird "ring"),
+// every screen that hasn't turned it off shows a full-screen pop-up with live video
+// and sound from go2rtc (WebRTC Camera integration), a talk button, and buttons to
+// open the door or switch on the night light. Set up in Edit → Layout → Doorbell.
+import { app } from './config.svelte.js';
+
+export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', title: 'Tür', close_secs: 60, talk_secs: 180 };
+
+/** The doorbell settings, with defaults filled in (null when it's not set up). */
+export function doorbellConfig() {
+  const d = app.config?.doorbell;
+  if (!d?.enabled) return null;
+  return { ...DOORBELL_DEFAULTS, ...d };
+}
+
+export const doorbell = $state({ open: false, reason: '', at: 0 });
+
+export function openDoorbell(reason = 'manual') {
+  doorbell.reason = reason;
+  doorbell.at = Date.now();
+  doorbell.open = true;
+}
+
+export function closeDoorbell() {
+  doorbell.open = false;
+}
+
+// Whether this screen pops up when the bell rings (kept in this browser only),
+// e.g. off on the office PC, on for the hall tablet.
+const screen = $state({ off: (() => { try { return localStorage.getItem('hd-doorbell-off') === '1'; } catch { return false; } })() });
+export const doorbellOffHere = () => screen.off;
+export function setDoorbellOffHere(off) {
+  screen.off = !!off;
+  try { off ? localStorage.setItem('hd-doorbell-off', '1') : localStorage.removeItem('hd-doorbell-off'); } catch {}
+}
+
+/** Entities the pop-up reads, so the dashboard subscribes to them. */
+export function doorbellEntities() {
+  const d = doorbellConfig();
+  return d ? [d.event, d.open, d.light].filter(Boolean) : [];
+}

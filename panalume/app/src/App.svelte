@@ -3,6 +3,8 @@
   import Editor from './components/Editor.svelte';
   import Popup from './components/Popup.svelte';
   import Screensaver from './components/Screensaver.svelte';
+  import Doorbell from './components/Doorbell.svelte';
+  import { doorbellEntities } from './lib/doorbell.svelte.js';
   import Icon from './components/Icon.svelte';
   import ViewIcon, { viewBadge } from './components/ViewIcon.svelte';
   import { app, load, save, layout, fillsBottom, setPanelSide, DEVICES, MODE_SHORT, detectDevice, setView, removeSelected, duplicateSelected, selectedPlacement, changed, undo, undoLast, selectionSet, ensureEditable, zoneList, groupSelected } from './lib/config.svelte.js';
@@ -59,6 +61,8 @@
       for (const id of (myenergiOwn || '').split(',')) if (id) ids.add(id);
     }
     if (app.popup?.entity) ids.add(app.popup.entity);
+    // The doorbell pop-up's bell, door and light (Layout → Doorbell).
+    for (const id of doorbellEntities()) ids.add(id);
     if (app.popup?.camera) ids.add(app.popup.camera);
     // Members of light / switch groups, for "3/5 on" counts.
     for (const id of [...ids]) {
@@ -207,7 +211,7 @@
 {#if !conn.connected}<div class="offline"><Icon icon="mdi:lan-disconnect" size="1em" /> {conn.problem || 'Connecting to Home Assistant…'}</div>{/if}
 <div class="toasts">{#each toasts as t (t.id)}<div class="toast">{t.text}</div>{/each}</div>
 <Popup />
-{#if app.config}<Screensaver />{/if}
+{#if app.config}<Screensaver /><Doorbell />{/if}
 
 <style>
   .app { min-height: 100dvh; padding: var(--sa-top) var(--sa-right) var(--sa-pad-bottom) var(--sa-left); }

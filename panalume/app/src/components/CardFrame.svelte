@@ -5,6 +5,7 @@
   import { t, ent, truthy } from '../lib/tpl.js';
   import { app, setView, viewBack, startView } from '../lib/config.svelte.js';
   import { callService } from '../lib/ha.svelte.js';
+  import { openDoorbell } from '../lib/doorbell.svelte.js';
   import { toggle, canToggle, domain } from '../lib/entity.js';
   import { splitCss } from '../lib/css.js';
 
@@ -68,6 +69,7 @@
     } else if (kind === 'more-info' && entity) app.popup = { entity };
     else if (kind === 'fullscreen' && entity?.startsWith('camera.')) app.popup = { camera: entity, name: t(card.props?.name) };
     else if (kind === 'fullscreen' && entity) app.popup = { entity };
+    else if (kind === 'doorbell') openDoorbell('manual');
     else if (kind === 'popup') app.popup = { cards: act.cards || [], title: act.title };
     else if (kind === 'navigate' && act.view) setView(act.view);
     else if (kind === 'back') viewBack();

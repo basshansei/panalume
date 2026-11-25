@@ -9,6 +9,20 @@
     duplicateSelected, copyToView, copyLayout, importConfig, selectionSet, groupSelected, ungroupSelected, ensureEditable, setMode, MODES, DISPLAYS, zoneList, addView, removeView, setView, isPlacedAnywhere, placeExisting, zoneWidth, setMainWidth, screenHome, setScreenHome, screenHidden, setScreenHidden, screenDevice, setScreenDevice, groupCloses, setGroupCloses, setSidebarSide, addFilledView, changeType, otherLayouts, copyToLayout,
   } from '../lib/config.svelte.js';
   import { areas, areaCards } from '../lib/area.js';
+  import { DOORBELL_DEFAULTS, openDoorbell, doorbellOffHere, setDoorbellOffHere } from '../lib/doorbell.svelte.js';
+  // Doorbell pop-up settings (Layout tab): shown with defaults until first set.
+  const db = () => app.config.doorbell ?? DOORBELL_DEFAULTS;
+  function setDb(key, v) { app.config.doorbell = { ...DOORBELL_DEFAULTS, ...app.config.doorbell, [key]: v }; changed(); }
+  const DOOR_FIELDS = [
+    { key: 'event', label: 'Doorbell (event entity)', type: 'entity', domain: 'event', hint: 'e.g. the DoorBird doorbell event. The pop-up opens when it fires.' },
+    { key: 'event_types', label: 'Event types that ring (comma-separated, blank = any)', type: 'text', placeholder: 'ring' },
+    { key: 'stream', label: 'Camera stream (go2rtc name in the WebRTC Camera integration)', type: 'text', placeholder: 'doorbird', hint: 'Live video, sound and talking over WebRTC. Works inside Home Assistant (sidebar / app), not on the direct port.' },
+    { key: 'open', label: 'Door opener (button, lock or switch)', type: 'entity', domain: ['button', 'input_button', 'lock', 'switch', 'script'] },
+    { key: 'light', label: 'Night light (optional)', type: 'entity', domain: ['button', 'input_button', 'light', 'switch', 'script'] },
+    { key: 'title', label: 'Title', type: 'text' },
+    { key: 'close_secs', label: 'Close after (seconds without a touch, blank = never)', type: 'number', hint: 'Not while talking.' },
+    { key: 'talk_secs', label: 'Stop talking after (seconds)', type: 'number' },
+  ];
   // Settings kept on this screen only (not in the shared layout).
   const screenOpts = $state({ home: screenHome(), device: screenDevice(), hidden: screenHidden() });
 
@@ -78,7 +92,7 @@
     { key: 'scale', label: 'Content size % (text, buttons, everything — also the −/+ under the card)', type: 'number' },
     { key: 'css', label: 'Custom CSS', type: 'textarea', hint: 'Declarations style the card, e.g. border-radius: 30px. Rules style parts inside it, e.g. & .name { white-space: normal }.' },
   ];
-  const ACTIONS = ['default', 'toggle', 'more-info', 'fullscreen', 'popup', 'navigate', 'back', 'home', 'ha-page', 'service', 'url', 'none'];
+  const ACTIONS = ['default', 'toggle', 'more-info', 'fullscreen', 'popup', 'doorbell', 'navigate', 'back', 'home', 'ha-page', 'service', 'url', 'none'];
   const actFields = (a) => [
     { key: 'action', label: 'Action', type: 'select', options: ACTIONS },
     ...(a?.action === 'more-info' || a?.action === 'toggle' || a?.action === 'fullscreen' ? [{ key: 'entity', label: 'Entity (blank: the card’s own)', type: 'entity' }] : []),
@@ -387,6 +401,16 @@
           {#if app.config.layouts[app.device].saver_photos}<Field obj={app.config.layouts[app.device]} f={{ key: 'saver_no_clock', label: 'Photos only (no clock over them)', type: 'bool' }} />{/if}
         {/if}
       </div>
+      <h4>Doorbell</h4>
+      <div class="fields">
+        <Field obj={db()} f={{ key: 'enabled', label: 'Doorbell pop-up', type: 'bool' }} onset={(v) => setDb('enabled', v)} />
+        {#if db().enabled}
+          {#each DOOR_FIELDS as f (f.key)}<Field obj={db()} {f} onset={(v) => setDb(f.key, v)} />{/each}
+          <Field obj={{ off: doorbellOffHere() }} f={{ key: 'off', label: 'Don\'t pop up on this screen', type: 'bool', hint: 'Saved on this screen only, e.g. the office PC.' }} onset={(v) => setDoorbellOffHere(v)} />
+        {/if}
+      </div>
+      {#if db().enabled}<div class="row"><button class="sm" onclick={() => openDoorbell('manual')}><Icon icon="mdi:doorbell-video" size="1em" /> Test the pop-up</button></div>{/if}
+      <p class="hint">A card can also open it: Actions → Tap → doorbell.</p>
       <DefaultPage />
       {#if app.device === 'tablet' || app.config.layouts[app.device].mode === 'custom'}
         <div class="fields">

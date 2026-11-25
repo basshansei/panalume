@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.41.1-tuer.1
+
+- **Klingel-Pop-up.** Wenn die Türklingel (eine Event-Entität, z. B. DoorBird „ring“) auslöst, öffnet sich auf jedem Bildschirm ein Vollbild-Pop-up mit Live-Bild und Ton über WebRTC (go2rtc / WebRTC Camera), einer Sprechtaste, Nachtlicht und „Tür öffnen“ (zweimal tippen). Es schließt nach einstellbarer Zeit ohne Berührung, nicht während gesprochen wird. Einstellungen unter Bearbeiten → Layout → Doorbell, pro Bildschirm abschaltbar; eine Karte kann es mit der Aktion „doorbell“ auch von Hand öffnen.
+- Fork: Home Assistant baut die App aus diesem Repository selbst (kein fertiges Image).
+
 ## 0.41.1
 
 - **Fixes a blank screen after updating to 0.41.0.** Panalume crashed as it started unless the address had `?device=` in it. Sorry about that.
