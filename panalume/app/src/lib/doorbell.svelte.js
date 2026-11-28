@@ -29,6 +29,13 @@ export function openDoorbell(reason = 'manual', over = null) {
   doorbell.open = true;
 }
 
+// Von außen öffnen (z. B. ein Knopf in einer eingebetteten Seite wie dem Live Dashboard der Haus-Visu):
+// window.postMessage({ type: 'panalume-doorbell' }) an die Panalume-Seite oder das Ereignis 'panalume-doorbell' am document.
+if (typeof window !== 'undefined') {
+  window.addEventListener('message', (e) => { if (e.data?.type === 'panalume-doorbell') openDoorbell('manual'); });
+  document.addEventListener('panalume-doorbell', () => openDoorbell('manual'));
+}
+
 export function closeDoorbell() {
   doorbell.open = false;
 }
