@@ -5,7 +5,9 @@
   import Screensaver from './components/Screensaver.svelte';
   import Doorbell from './components/Doorbell.svelte';
   import { doorbellEntities } from './lib/doorbell.svelte.js';
+  import Banner from './components/Banner.svelte';
   import Icon from './components/Icon.svelte';
+  import DefaultPage from './components/DefaultPage.svelte';
   import ViewIcon, { viewBadge } from './components/ViewIcon.svelte';
   import { app, load, save, layout, fillsBottom, setPanelSide, DEVICES, MODE_SHORT, detectDevice, setView, removeSelected, duplicateSelected, selectedPlacement, changed, undo, undoLast, selectionSet, ensureEditable, zoneList, groupSelected } from './lib/config.svelte.js';
   import { conn, toasts, watchEntities, states, subscribe, me } from './lib/ha.svelte.js';
@@ -17,7 +19,7 @@
   import { connectLive } from './lib/live.js';
   import { param, setParentHash } from './lib/params.js';
   import { cards as cardTypes } from './lib/registry.js';
-  import { reloadFromServer, startView, shownViews, viewOn } from './lib/config.svelte.js';
+  import { reloadFromServer, startView, shownViews, viewOn, viewName, sidebarOn } from './lib/config.svelte.js';
 
   let vw = $state(innerWidth);
   const autoDevice = detectDevice();
@@ -87,7 +89,8 @@
   // No sidebar and no Navigation card on this view: a small views menu instead,
   // so there's always a way to switch views.
   let viewsOpen = $state(false);
-  const needViews = $derived(!app.editing && app.config && shownViews().length > 1 && !layout().sidebar.enabled && !(layout().zones[app.view] || []).some((p) => app.config.cards[p.card]?.type === 'nav'));
+  let mineOpen = $state(false), mineReady = $state(false);
+  const needViews = $derived(!app.editing && app.config && shownViews().length > 1 && !sidebarOn(layout()) && !(layout().zones[app.view] || []).some((p) => app.config.cards[p.card]?.type === 'nav' || ['back', 'home', 'navigate'].includes(app.config.cards[p.card]?.tap?.action)));
   // A dot on the closed views menu while any view has a badge up.
   const menuBadge = $derived(needViews ? shownViews().map(viewBadge).find(Boolean) : null);
   $effect(() => {
@@ -180,7 +183,7 @@
       <button class="done" onclick={toggleEdit} aria-label="Done"><Icon icon="mdi:check" size="1.2em" /><span class="lbl">Done</span></button>
       <button title="Undo (Ctrl+Z)" disabled={!undo.count && !app.dirty} onclick={undoLast}><Icon icon="mdi:undo" size="1.2em" /></button>
       <select value={app.view} onchange={(e) => setView(e.currentTarget.value)} title="View">
-        {#each app.config.views as v}<option value={v.id}>{v.name}</option>{/each}
+        {#each app.config.views as v}<option value={v.id}>{viewName(v)}</option>{/each}
       </select>
       <select value={app.device} onchange={(e) => { app.device = e.currentTarget.value; app.selected = null; app.multi = []; }} title="Preview / edit device">
         {#each Object.entries(DEVICES) as [k, d]}<option value={k}>{d.label}{k !== 'tablet' ? ` (${MODE_SHORT[app.config.layouts[k].mode] || app.config.layouts[k].mode})` : ''}</option>{/each}
@@ -205,6 +208,12 @@
   {/if}
   {#if !app.editing && !noEdit}
     <button class="edit-fab" onclick={toggleEdit} aria-label="Edit dashboard"><Icon icon="mdi:pencil" size="1.1em" /></button>
+  {:else if !app.editing && !app.canEdit && !noEditParam}
+    <!-- People who can't edit still get to make Panalume their own default page (inside Home Assistant only). -->
+    <div class="mine" class:shown={mineReady}>
+      {#if mineOpen}<div class="mine-pop"><DefaultPage bind:available={mineReady} /></div>{:else}<div hidden><DefaultPage bind:available={mineReady} /></div>{/if}
+      <button class="edit-fab" onclick={() => (mineOpen = !mineOpen)} aria-label="Settings"><Icon icon={mineOpen ? 'mdi:close' : 'mdi:cog-outline'} size="1.1em" /></button>
+    </div>
   {/if}
 {/if}
 
@@ -212,6 +221,7 @@
 <div class="toasts">{#each toasts as t (t.id)}<div class="toast">{t.text}</div>{/each}</div>
 <Popup />
 {#if app.config}<Screensaver /><Doorbell />{/if}
+<Banner />
 
 <style>
   .app { min-height: 100dvh; padding: var(--sa-top) var(--sa-right) var(--sa-pad-bottom) var(--sa-left); }
@@ -230,6 +240,8 @@
   .st { color: var(--muted); padding: 0 6px; min-width: 56px; }
   .edit-fab { position: fixed; top: calc(10px + var(--sa-top)); right: calc(10px + var(--sa-right)); z-index: 700; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.06); color: var(--muted); opacity: .25; display: grid; place-items: center; transition: opacity .2s; }
   .edit-fab:hover { opacity: 1; }
+  .mine:not(.shown) .edit-fab { display: none; }
+  .mine-pop { position: fixed; top: calc(52px + var(--sa-top)); right: calc(10px + var(--sa-right)); z-index: 700; max-width: min(320px, calc(100vw - 20px)); padding: 12px 14px; border-radius: 14px; background: #161b25; border: 1px solid rgba(255,255,255,.08); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
   .views-fab { position: fixed; top: calc(10px + var(--sa-top)); left: calc(10px + var(--sa-left)); z-index: 700; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .vf { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.06); color: var(--muted); opacity: .5; display: grid; place-items: center; transition: opacity .2s; }
   .vf:hover, .open .vf, .vf.badged { opacity: 1; }

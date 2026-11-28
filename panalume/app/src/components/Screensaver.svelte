@@ -8,6 +8,7 @@
   import { app } from '../lib/config.svelte.js';
   import { param } from '../lib/params.js';
   import { doorbell, setSaverOn } from '../lib/doorbell.svelte.js';
+  import { attention } from '../lib/notify.svelte.js';
 
   const saverParam = Number(param('saver'));
   const L = $derived(app.config?.layouts[app.device] || {});
@@ -24,6 +25,8 @@
   $effect(() => setSaverOn(on));
   // The doorbell pop-up wakes the screen.
   $effect(() => { if (doorbell.open) { on = false; lastTouch = Date.now(); } });
+  // A banner from Home Assistant wakes the screen, like a touch would.
+  $effect(() => { if (attention.at) { on = false; lastTouch = Date.now(); } });
   function wake(e) {
     e.preventDefault(); e.stopPropagation();
     on = false; wokeAt = performance.now(); lastTouch = Date.now();

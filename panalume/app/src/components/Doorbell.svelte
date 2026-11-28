@@ -151,65 +151,117 @@
 <svelte:window onkeydown={(e) => doorbell.open && e.key === 'Escape' && close()} />
 
 {#if doorbell.open && cfg}
-  <div class="door" role="dialog" aria-modal="true" aria-label={cfg.title} onpointerdown={touch}>
-    <div class="head">
-      <Icon icon="mdi:doorbell-video" size="1.4em" />
-      <div class="ttl">{cfg.title}<small>{doorbell.reason === 'ring' ? `Es hat geläutet · ${time}` : 'Live'}</small></div>
-      <button class="x" onclick={close} aria-label="Schließen"><Icon icon="mdi:close" size="1.5em" /></button>
-    </div>
-    {#if Number(cfg.close_secs) > 0}<div class="track"><div class="bar" style:width="{left * 100}%"></div></div>{/if}
+  <!-- Im Panalume-Stil: Glas-Pop-up wie die Detail-Pop-ups, Türöffner wie die Door-lock-Karte (großer runder Knopf, zweimal tippen) -->
+  <div class="back" role="dialog" aria-modal="true" aria-label={cfg.title} onpointerdown={touch}>
+    <div class="pop" class:ring={doorbell.reason === 'ring'}>
+      <div class="head">
+        <span class="hic"><Icon icon="mdi:doorbell-video" size="1.5em" /></span>
+        <div class="ttl"><b>{cfg.title}</b><small>{doorbell.reason === 'ring' ? `Es hat geläutet · ${time}` : 'Live-Ansicht'}</small></div>
+        <button class="x" onclick={close} aria-label="Schließen"><Icon icon="mdi:close" size="1.3em" /></button>
+      </div>
+      {#if Number(cfg.close_secs) > 0}<div class="track"><div class="bar" style:width="{left * 100}%"></div></div>{/if}
 
-    <div class="stage">
-      <!-- svelte-ignore a11y_media_has_caption -->
-      <video bind:this={video} autoplay playsinline muted></video>
-      {#if status !== 'live'}
-        <div class="msg">
-          {#if status === 'error'}<Icon icon="mdi:video-off-outline" size="2.4em" /><span>{problem}</span>
-          {:else}<Icon icon="mdi:loading" size="2.4em" /><span>Verbindung wird aufgebaut…</span>{/if}
+      <div class="body">
+        <div class="stage">
+          <!-- svelte-ignore a11y_media_has_caption -->
+          <video bind:this={video} autoplay playsinline muted></video>
+          {#if status === 'live'}<span class="live"><i></i>LIVE{#if sound} · Ton{/if}{#if talk && talkState === 'live'} · Mikro{/if}</span>{/if}
+          {#if status !== 'live'}
+            <div class="msg">
+              {#if status === 'error'}<Icon icon="mdi:video-off-outline" size="2.4em" /><span>{problem}</span>
+              {:else}<span class="spin"><Icon icon="mdi:loading" size="2.4em" /></span><span>Verbindung wird aufgebaut…</span>{/if}
+            </div>
+          {/if}
         </div>
-      {/if}
-    </div>
 
-    <div class="btns">
-      <button class:on={sound} class="blue" onclick={() => setSound(!sound)}>
-        <Icon icon={sound ? 'mdi:volume-high' : 'mdi:volume-off'} size="1.8em" /><span>{sound ? 'Ton an' : 'Ton'}</span>
-      </button>
-      <button class:on={talk} class="red" disabled={!hasMic} onclick={() => setTalk(!talk)}>
-        <Icon icon={talk ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.8em" /><span>{talk ? (talkState === 'live' ? 'Sprechen aktiv' : 'Verbinde…') : hasMic ? 'Sprechen' : 'Kein Mikrofon'}</span>
-      </button>
-      {#if cfg.light}
-        <button class="amber" onclick={() => press(cfg.light)}>
-          <Icon icon="mdi:weather-night" size="1.8em" /><span>Nachtlicht</span>
-        </button>
-      {/if}
-      {#if cfg.open}
-        <button class="green" class:on={armed || opened} onclick={openDoor}>
-          <Icon icon="mdi:door-open" size="1.8em" /><span>{opened ? 'Geöffnet' : armed ? 'Nochmal tippen' : 'Tür öffnen'}</span>
-        </button>
-      {/if}
+        <div class="side">
+          {#if cfg.open}
+            {@const dc = opened ? '#5bd88f' : armed ? '#ff8a4c' : '#5bd88f'}
+            <div class="opener" style="--c:{dc}">
+              <div class="glow"></div>
+              <button class="pad" class:armed class:opened onclick={openDoor} aria-label="Tür öffnen">
+                <Icon icon={opened || armed ? 'mdi:door-open' : 'mdi:door-closed'} size="3.4em" />
+              </button>
+              <div class="big">{opened ? 'Geöffnet' : armed ? 'Nochmal tippen' : 'Tür öffnen'}</div>
+              <div class="hint">{opened ? 'Der Türöffner wurde ausgelöst' : armed ? 'zum Bestätigen' : 'zweimal tippen'}</div>
+            </div>
+          {/if}
+          <div class="row">
+            <button class="blue" class:on={sound} onclick={() => setSound(!sound)}>
+              <Icon icon={sound ? 'mdi:volume-high' : 'mdi:volume-off'} size="1.6em" /><span>{sound ? 'Ton an' : 'Ton'}</span>
+            </button>
+            <button class="red" class:on={talk} disabled={!hasMic} onclick={() => setTalk(!talk)}>
+              <Icon icon={talk ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.6em" /><span>{talk ? (talkState === 'live' ? 'Sprechen' : 'Verbinde…') : hasMic ? 'Sprechen' : 'Kein Mikro'}</span>
+            </button>
+            {#if cfg.light}
+              <button class="amber" onclick={() => press(cfg.light)}>
+                <Icon icon="mdi:weather-night" size="1.6em" /><span>Nachtlicht</span>
+              </button>
+            {/if}
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 {/if}
 
 <style>
-  .door { position: fixed; inset: 0; z-index: 990; display: flex; flex-direction: column; gap: 14px; padding: calc(16px + var(--sa-top, 0px)) calc(16px + var(--sa-right, 0px)) calc(16px + var(--sa-bottom, 0px)) calc(16px + var(--sa-left, 0px));
-    background: rgba(8,11,18,.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: var(--text, #eef2f8); animation: fade .2s ease; }
+  .back { position: fixed; inset: 0; z-index: 990; display: grid; place-items: center; padding: calc(16px + var(--sa-top, 0px)) calc(16px + var(--sa-right, 0px)) calc(16px + var(--sa-bottom, 0px)) calc(16px + var(--sa-left, 0px));
+    background: rgba(0,0,0,.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: var(--text, #eef2f8); animation: fade .18s ease; }
+  .pop { position: relative; box-sizing: border-box; width: min(1120px, 100%); height: min(720px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 20px 22px 22px;
+    background: rgba(22,26,38,.92); border: 1px solid rgba(255,255,255,.08); border-radius: 26px; box-shadow: 0 30px 80px rgba(0,0,0,.5); animation: rise .22s cubic-bezier(.2,.9,.3,1.2); overflow: hidden; }
   .head { display: flex; align-items: center; gap: 12px; }
-  .ttl { flex: 1; font-size: 22px; font-weight: 600; display: flex; flex-direction: column; }
-  .ttl small { font-size: 13px; font-weight: 400; color: var(--muted, rgba(238,242,248,.6)); }
-  .x { width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: inherit; display: grid; place-items: center; }
-  .track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
-  .bar { height: 100%; background: #ff9b9b; border-radius: 3px; transition: width .2s linear; }
-  .stage { position: relative; flex: 1; min-height: 0; border-radius: var(--radius, 22px); overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,.08); }
+  .hic { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.07); color: var(--muted, rgba(238,242,248,.6)); }
+  .ring .hic { background: rgba(255,200,97,.2); color: #ffc861; animation: bell 1.6s ease-in-out infinite; }
+  @keyframes bell { 50% { box-shadow: 0 0 0 7px rgba(255,200,97,.12); } }
+  .ttl { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .ttl b { font-size: 1.15em; font-weight: 600; }
+  .ttl small { font-size: .85em; color: var(--muted, rgba(238,242,248,.6)); }
+  .x { width: 38px; height: 38px; flex: none; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: inherit; display: grid; place-items: center; }
+  .track { height: 4px; border-radius: 2px; background: rgba(255,255,255,.07); overflow: hidden; margin-top: -4px; }
+  .bar { height: 100%; background: color-mix(in srgb, var(--accent, #7aa2ff) 70%, transparent); border-radius: 2px; transition: width .2s linear; }
+  .body { flex: 1; min-height: 0; display: flex; gap: 18px; }
+  .stage { position: relative; flex: 1; min-width: 0; border-radius: 18px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,.08); }
   video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .live { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: .78em; font-weight: 600; letter-spacing: .04em; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: #ff5f6e; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
   .msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: rgba(255,255,255,.7); text-align: center; padding: 20px; }
-  .btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-  .btns button { min-height: 72px; border-radius: 18px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-size: 16px; font-weight: 500;
-    display: flex; align-items: center; justify-content: center; gap: 10px; -webkit-tap-highlight-color: transparent; user-select: none; transition: background .15s; }
-  .btns button:disabled { opacity: .4; }
-  .blue { --c: #4f8bff; } .red { --c: #ff5a5a; } .amber { --c: #ffc861; } .green { --c: #5bd88f; }
-  .btns button :global(svg) { color: var(--c); }
-  .btns button.on { background: var(--c); color: #0b0f17; }
-  .btns button.on :global(svg) { color: #0b0f17; }
+  .spin { display: grid; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .side { width: 280px; flex: none; display: flex; flex-direction: column; gap: 14px; }
+  /* Türöffner wie die Door-lock-Karte: großer runder Knopf mit Schein, zweimal tippen */
+  .opener { --c: #5bd88f; position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 22px;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); overflow: hidden; isolation: isolate; }
+  .glow { position: absolute; inset: 0; z-index: -1; background: radial-gradient(90% 70% at 50% 42%, color-mix(in srgb, var(--c) 20%, transparent), transparent 70%); transition: background .5s; pointer-events: none; }
+  .pad { width: min(150px, 70%); aspect-ratio: 1; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 14%, rgba(255,255,255,.03));
+    color: var(--c); display: grid; place-items: center; padding: 0; transition: border-color .4s, background .4s, color .4s, transform .15s; -webkit-tap-highlight-color: transparent; }
+  .pad:active { transform: scale(.95); }
+  .pad.armed { animation: ask .9s ease-in-out infinite; }
+  @keyframes ask { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--c) 25%, transparent); } }
+  .pad.opened { background: color-mix(in srgb, var(--c) 30%, transparent); border-color: var(--c); }
+  .big { margin-top: 8px; font-weight: 600; font-size: 1.2em; color: var(--c); }
+  .hint { font-size: .82em; color: var(--muted, rgba(238,242,248,.6)); }
+  /* Ton / Sprechen / Nachtlicht wie die Modus-Knöpfe der Panalume-Karten */
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; min-width: 0; min-height: 76px; border: 0; border-radius: 16px; background: rgba(255,255,255,.07); color: var(--muted, rgba(238,242,248,.6)); font: inherit; font-size: .85em; font-weight: 500;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; -webkit-tap-highlight-color: transparent; user-select: none; transition: background .2s, color .2s; }
+  .row button :global(svg) { color: var(--c); }
+  .row button:active:not(:disabled) { transform: scale(.96); }
+  .row button:disabled { opacity: .4; }
+  .row button.on { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--text, #eef2f8); font-weight: 600; }
+  .blue { --c: #7aa2ff; } .red { --c: #ff5f6e; } .amber { --c: #ffc861; }
+  .red.on { animation: talk 1.4s ease-in-out infinite; }
+  @keyframes talk { 50% { box-shadow: 0 0 0 5px rgba(255,95,110,.18); } }
+  /* Hochformat / schmal: Video oben, Bedienung darunter */
+  @media (max-aspect-ratio: 1/1), (max-width: 700px) {
+    .pop { height: 100%; }
+    .body { flex-direction: column; }
+    .side { width: auto; flex-direction: row; }
+    .opener { flex: 0 0 44%; padding: 12px 0; }
+    .pad { width: min(110px, 60%); }
+    .row { flex: 1; flex-wrap: wrap; } .row button { flex-basis: 40%; }
+  }
   @keyframes fade { from { opacity: 0; } }
+  @keyframes rise { from { transform: translateY(20px) scale(.97); opacity: 0; } }
 </style>

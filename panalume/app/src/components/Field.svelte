@@ -6,9 +6,10 @@
   import PeopleEditor from './PeopleEditor.svelte';
   import HaViewPicker from './HaViewPicker.svelte';
   import MarkerEditor from './MarkerEditor.svelte';
+  import ChipEditor from './ChipEditor.svelte';
   import Icon from './Icon.svelte';
   import { states } from '../lib/ha.svelte.js';
-  import { changed, app } from '../lib/config.svelte.js';
+  import { changed, app, viewName } from '../lib/config.svelte.js';
   import { isTpl } from '../lib/tpl.js';
   import { name } from '../lib/entity.js';
   let { obj, f, onset, hide = null, ontoggle } = $props();
@@ -26,6 +27,8 @@
     <MediaFolderPicker value={obj[f.key] || ''} title={obj[f.key + '_title'] || ''} onpick={(id, title) => { obj[f.key + '_title'] = title; set(id); }} />
   {:else if f.type === 'markers'}
     <MarkerEditor values={obj[f.key] || []} onupdate={set} />
+  {:else if f.type === 'chips'}
+    <ChipEditor values={obj[f.key] || []} onupdate={set} />
   {:else if f.type === 'ha-view'}
     <HaViewPicker value={obj[f.key] || ''} onpick={set} />
   {:else if f.type === 'entity'}
@@ -60,7 +63,7 @@
     <div class="views">
       {#each app.config.views as v (v.id)}
         <label class="chk"><input type="checkbox" checked={(obj[f.key] || []).includes(v.id)}
-          onchange={(e) => { const on = e.currentTarget.checked, ids = (obj[f.key] || []).filter((x) => x !== v.id); set(on ? app.config.views.map((x) => x.id).filter((x) => x === v.id || ids.includes(x)) : ids); }} /> {v.name}</label>
+          onchange={(e) => { const on = e.currentTarget.checked, ids = (obj[f.key] || []).filter((x) => x !== v.id); set(on ? app.config.views.map((x) => x.id).filter((x) => x === v.id || ids.includes(x)) : ids); }} /> {viewName(v)}</label>
       {/each}
     </div>
   {:else if f.type === 'people'}

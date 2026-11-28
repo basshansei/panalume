@@ -229,13 +229,13 @@ function init(cfg) {
   // ?view= (a view's id or name) picks the starting view, e.g. upstairs tablets.
   if (firstInit) {
     const want = (param('view') || '').toLowerCase();
-    const v = want && cfg.views.find((x) => x.id.toLowerCase() === want || x.name.toLowerCase() === want);
+    const v = want && cfg.views.find((x) => x.id.toLowerCase() === want || String(x.name || '').toLowerCase() === want);
     homeView = v?.id ?? null;
     const own = [screenHome(), cfg.layouts[app.device]?.home_view].find((id) => id && cfg.views.some((x) => x.id === id));
     // A view named in Home Assistant's address (…/panalume#energy, e.g. a bookmark) opens that
     // view this time; the home view (for going back) stays as it is.
     const linked = (parentHash() || '').toLowerCase();
-    const l = linked && cfg.views.find((x) => x.id.toLowerCase() === linked || x.name.toLowerCase() === linked);
+    const l = linked && cfg.views.find((x) => x.id.toLowerCase() === linked || String(x.name || '').toLowerCase() === linked);
     if (v) app.view = v.id;
     else if (l) app.view = l.id;
     else if (own) app.view = own;
@@ -309,6 +309,13 @@ export function setScreenDevice(d) {
 
 // Views visited on this screen, newest last, for a Back button.
 const visited = [];
+/** A view's name for menus and messages; a view without one (icons or pictures only)
+ *  gets "View 2" and so on, by its place in the list. */
+export function viewName(v) {
+  const n = typeof v?.name === 'string' ? v.name.trim() : '';
+  return n || `View ${app.config.views.indexOf(v) + 1}`;
+}
+
 export function setView(id) {
   if (app.view && app.view !== id) {
     visited.push(app.view);
@@ -386,13 +393,16 @@ export function placeExisting(cardId, zone = app.view) {
 }
 
 // The sidebar sits beside the views (left / right) or as a bar across the top of them.
+/** The sidebar (or top bar) shows on this view: it's switched on, and the view on screen
+ *  doesn't hide it (Views → Hide the sidebar on this view, e.g. room views with just a Back button). */
+export const sidebarOn = (l) => !!l.sidebar.enabled && !app.config?.views.find((v) => v.id === app.view)?.no_sidebar;
 /** How much width the sidebar takes from the views: 0 when it's off or across the top. */
-export const sideWidth = (l) => (l.sidebar.enabled && l.sidebar.side !== 'top' ? Number(l.sidebar.width) || 0 : 0);
+export const sideWidth = (l) => (sidebarOn(l) && l.sidebar.side !== 'top' ? Number(l.sidebar.width) || 0 : 0);
 /** How tall the bar across the top is (0 unless the sidebar is set to Top). */
-export const topHeight = (l) => (l.sidebar.enabled && l.sidebar.side === 'top' ? Math.max(40, Number(l.sidebar.height) || 100) : 0);
+export const topHeight = (l) => (sidebarOn(l) && l.sidebar.side === 'top' ? Math.max(40, Number(l.sidebar.height) || 100) : 0);
 
 export function zoneWidth(zone, l = layout()) {
-  if (zone === 'sidebar') return l.sidebar.side === 'top' ? (l.sidebar.enabled ? l.width : 0) : (l.sidebar.enabled ? l.sidebar.width : 0);
+  if (zone === 'sidebar') return l.sidebar.side === 'top' ? (sidebarOn(l) ? l.width : 0) : (sidebarOn(l) ? l.sidebar.width : 0);
   return l.width - sideWidth(l);
 }
 
@@ -535,7 +545,7 @@ export function copyToView(view) {
     dst.push(...copies);
   }
   changed();
-  const name = app.config.views.find((v) => v.id === view)?.name || view;
+  const name = viewName(app.config.views.find((v) => v.id === view)) || view;
   toast(`Copied ${ids.size > 1 ? ids.size + ' cards' : 'the card'} to ${name}`);
 }
 
