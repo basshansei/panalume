@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.42.0-tuer.5
+
+- **Halten zum Sprechen verbindet zuverlässiger:** Das Mikrofon wird beim ersten Drücken einmal freigegeben und bleibt offen, solange das Pop-up offen ist (beim Schließen wird es beendet); jedes weitere Drücken baut nur noch die kurze Sprechverbindung auf. Eine Freigabe-Abfrage beendet das Sprechen nicht mehr sofort.
+- Knopf zeigt den Schritt („Mikrofon…“, „Verbinde…“, „Jetzt sprechen“) und bei einem Fehler kurz den Grund darunter.
+
 ## 0.42.0-tuer.4
 
 - **Wechselsprechen wie in der DoorBird-App:** „Halten zum Sprechen“ – solange der Knopf gedrückt ist, geht das Mikrofon zur Tür und der Lautsprecher am Gerät ist stumm (keine Rückkopplung, kein Knistern); loslassen trennt die Sprechverbindung sofort und man hört wieder den Besucher. Auch beendet durch App im Hintergrund, Fenster verlassen oder Zeitablauf.

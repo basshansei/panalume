@@ -12,7 +12,7 @@
 // its own send-only one (recv: false) for as long as the talk button is on.
 import { send } from './ha.svelte.js';
 
-export function webrtc(stream, { mic = false, recv = true, ontrack, onstate, onmic } = {}) {
+export function webrtc(stream, { mic = false, micStream: given = null, recv = true, ontrack, onstate, onmic } = {}) {
   let stopped = false;
   let ws, pc, micStream;
   const state = (s, problem = '') => !stopped && onstate?.(s, problem);
@@ -21,7 +21,8 @@ export function webrtc(stream, { mic = false, recv = true, ontrack, onstate, onm
     stopped = true;
     try { ws?.close(); } catch {}
     try { pc?.close(); } catch {}
-    for (const tr of micStream?.getTracks() || []) tr.stop();
+    // Ein von außen gegebenes Mikrofon (bleibt für den nächsten Druck offen) nur stumm schalten, nicht beenden.
+    for (const tr of micStream?.getTracks() || []) { if (given) tr.enabled = false; else tr.stop(); }
     ws = pc = micStream = null;
   }
 
@@ -41,7 +42,8 @@ export function webrtc(stream, { mic = false, recv = true, ontrack, onstate, onm
     }
     if (stopped) return;
     // Microphone first (send-only, muted until talk), as the webrtc-camera card does.
-    if (mic) {
+    if (mic && given) micStream = given;
+    else if (mic) {
       try { micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { micStream = null; }
       if (stopped) { for (const tr of micStream?.getTracks() || []) tr.stop(); micStream = null; return; }
     }

@@ -60,15 +60,29 @@
   }
 
   function stopTalker() {
+    talkToken++;
     talker?.stop();
     talker = null;
     talkState = '';
     if (mine) { mine = false; setLock(false); }
   }
 
+  // Mikrofon einmal holen (eine Freigabe-Abfrage) und behalten, solange das Pop-up offen ist;
+  // jedes Drücken baut nur noch die kurze Sprechverbindung auf.
+  let micKeep = null, talkToken = 0;
+  let talkErr = $state('');
+  async function getMic() {
+    if (micKeep?.getAudioTracks().some((t) => t.readyState === 'live')) return micKeep;
+    try { micKeep = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch (e) { micKeep = null; talkErr = 'Mikrofon nicht freigegeben' + (e?.name ? ' (' + e.name + ')' : ''); }
+    return micKeep;
+  }
+  function dropMic() { for (const tr of micKeep?.getTracks() || []) tr.stop(); micKeep = null; }
+
   function teardown() {
     clearTimeout(talkTimer);
     stopTalker();
+    dropMic();
     live?.stop();
     live = null;
     if (video) video.srcObject = null;
@@ -115,16 +129,23 @@
     if (!talk) return;
     mine = true;
     setLock(true);
-    talkState = 'connecting';
-    const t = webrtc(cfg.stream, {
-      mic: true, recv: false,
-      onmic: (m) => { if (!m && talker === t) { hasMic = false; talk = false; stopTalker(); applySound(); } },
-      onstate: (s) => { if (talker !== t) return; talkState = s; if (s === 'live') t.talk(true); if (s === 'error') { talk = false; stopTalker(); applySound(); } },
+    talkErr = '';
+    talkState = 'mic';
+    const my = ++talkToken, stream = cfg.stream;
+    getMic().then((ms) => {
+      if (my !== talkToken || !talk) return;              // schon losgelassen
+      if (!ms) { talk = false; stopTalker(); applySound(); return; }
+      talkState = 'connecting';
+      const t = webrtc(stream, {
+        mic: true, micStream: ms, recv: false,
+        onmic: (m) => { if (!m && talker === t) { talkErr = 'Kein Mikrofon'; talk = false; stopTalker(); applySound(); } },
+        onstate: (s, p) => { if (talker !== t) return; talkState = s; if (s === 'live') t.talk(true); if (s === 'error') { talkErr = p || 'Verbindung fehlgeschlagen'; talk = false; stopTalker(); applySound(); } },
+      });
+      talker = t;
     });
-    talker = t;
     talkTimer = setTimeout(() => setTalk(false), Math.max(10, Number(cfg?.talk_secs) || 180) * 1000);
   }
-  // Gedrückt halten: loslassen (auch außerhalb des Knopfs), App im Hintergrund oder Fenster verlassen beendet das Sprechen.
+  // Gedrückt halten: loslassen (auch außerhalb des Knopfs) oder App im Hintergrund beendet das Sprechen.
   function talkDown(e) {
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
@@ -136,12 +157,10 @@
     const vis = () => document.hidden && talkUp();
     window.addEventListener('pointerup', talkUp);
     window.addEventListener('pointercancel', talkUp);
-    window.addEventListener('blur', talkUp);
     document.addEventListener('visibilitychange', vis);
     return () => {
       window.removeEventListener('pointerup', talkUp);
       window.removeEventListener('pointercancel', talkUp);
-      window.removeEventListener('blur', talkUp);
       document.removeEventListener('visibilitychange', vis);
     };
   });
@@ -232,7 +251,8 @@
               <Icon icon={sound ? 'mdi:volume-high' : 'mdi:volume-off'} size="1.6em" /><span>{sound ? 'Ton an' : 'Ton'}</span>
             </button>
             <button class="red talk" class:on={talk} disabled={!hasMic || lockedByOther} onpointerdown={talkDown} oncontextmenu={(e) => e.preventDefault()}>
-              <Icon icon={talk || (hasMic && !lockedByOther) ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.6em" /><span>{talk ? (talkState === 'live' ? 'Jetzt sprechen' : 'Verbinde…') : !hasMic ? 'Kein Mikro' : lockedByOther ? 'Belegt' : 'Halten zum Sprechen'}</span>
+              <Icon icon={talk || (hasMic && !lockedByOther) ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.6em" /><span>{talk ? (talkState === 'live' ? 'Jetzt sprechen' : talkState === 'mic' ? 'Mikrofon…' : 'Verbinde…') : !hasMic ? 'Kein Mikro' : lockedByOther ? 'Belegt' : 'Halten zum Sprechen'}</span>
+              {#if talkErr && !talk}<small class="terr">{talkErr}</small>{/if}
             </button>
             {#if cfg.light}
               <button class="amber" onclick={() => press(cfg.light)}>
@@ -292,6 +312,7 @@
   .row button:disabled { opacity: .4; }
   .row button.on { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--text, #eef2f8); font-weight: 600; }
   .blue { --c: #7aa2ff; } .red { --c: #ff5f6e; } .amber { --c: #ffc861; }
+  .terr { font-size: .78em; color: #ff9aa4; font-weight: 500; line-height: 1.2; text-align: center; }
   .talk { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
   .red.on { animation: talk 1.4s ease-in-out infinite; }
   @keyframes talk { 50% { box-shadow: 0 0 0 5px rgba(255,95,110,.18); } }
