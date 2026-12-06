@@ -47,13 +47,27 @@
   let talkState = $state(''); // '' | connecting | live | error
   let live = null, talker = null;
 
+  // Wechselsprechen wie in der DoorBird-App: Sprechen gedrückt halten, solange ist der
+  // Lautsprecher hier stumm; loslassen trennt die Sprechverbindung sofort.
+  // Sperre über einen Schalter in HA (talk_lock, Standard input_boolean.doorbird_sprechen),
+  // damit nie zwei Geräte gleichzeitig zur Tür sprechen.
+  let mine = false;
+  const lockId = $derived(cfg?.talk_lock || '');
+  const lockedByOther = $derived(!!lockId && states.get(lockId)?.state === 'on' && !talk);
+  function setLock(on) {
+    if (!lockId || !states.get(lockId)) return;
+    callService('input_boolean', on ? 'turn_on' : 'turn_off', {}, { entity_id: lockId });
+  }
+
   function stopTalker() {
     talker?.stop();
     talker = null;
     talkState = '';
+    if (mine) { mine = false; setLock(false); }
   }
 
   function teardown() {
+    clearTimeout(talkTimer);
     stopTalker();
     live?.stop();
     live = null;
@@ -83,27 +97,54 @@
   });
 
   // ---- sound and talk ----
+  // Hören nur, wenn Ton an ist und gerade nicht gesprochen wird (sonst Rückkopplung zur Tür).
+  function applySound() {
+    const hear = sound && !talk;
+    if (video) { video.muted = !hear; if (hear) video.play?.().catch(() => {}); }
+  }
   function setSound(on) {
     sound = on;
-    if (!on) setTalk(false);
-    if (video) { video.muted = !on; if (on) video.play?.().catch(() => {}); }
+    applySound();
   }
   let talkTimer;
   function setTalk(on) {
     clearTimeout(talkTimer);
     stopTalker();
-    talk = !!on && !!cfg?.stream;
+    talk = !!on && !!cfg?.stream && !lockedByOther;
+    applySound();
     if (!talk) return;
-    if (!sound) setSound(true);
+    mine = true;
+    setLock(true);
     talkState = 'connecting';
     const t = webrtc(cfg.stream, {
       mic: true, recv: false,
-      onmic: (m) => { if (!m && talker === t) { hasMic = false; talk = false; stopTalker(); } },
-      onstate: (s) => { if (talker !== t) return; talkState = s; if (s === 'live') t.talk(true); if (s === 'error') { talk = false; stopTalker(); } },
+      onmic: (m) => { if (!m && talker === t) { hasMic = false; talk = false; stopTalker(); applySound(); } },
+      onstate: (s) => { if (talker !== t) return; talkState = s; if (s === 'live') t.talk(true); if (s === 'error') { talk = false; stopTalker(); applySound(); } },
     });
     talker = t;
     talkTimer = setTimeout(() => setTalk(false), Math.max(10, Number(cfg?.talk_secs) || 180) * 1000);
   }
+  // Gedrückt halten: loslassen (auch außerhalb des Knopfs), App im Hintergrund oder Fenster verlassen beendet das Sprechen.
+  function talkDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    touch();
+    setTalk(true);
+  }
+  const talkUp = () => { if (talk) setTalk(false); };
+  $effect(() => {
+    const vis = () => document.hidden && talkUp();
+    window.addEventListener('pointerup', talkUp);
+    window.addEventListener('pointercancel', talkUp);
+    window.addEventListener('blur', talkUp);
+    document.addEventListener('visibilitychange', vis);
+    return () => {
+      window.removeEventListener('pointerup', talkUp);
+      window.removeEventListener('pointercancel', talkUp);
+      window.removeEventListener('blur', talkUp);
+      document.removeEventListener('visibilitychange', vis);
+    };
+  });
 
   // ---- door and light ----
   function press(id) {
@@ -190,8 +231,8 @@
             <button class="blue" class:on={sound} onclick={() => setSound(!sound)}>
               <Icon icon={sound ? 'mdi:volume-high' : 'mdi:volume-off'} size="1.6em" /><span>{sound ? 'Ton an' : 'Ton'}</span>
             </button>
-            <button class="red" class:on={talk} disabled={!hasMic} onclick={() => setTalk(!talk)}>
-              <Icon icon={talk ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.6em" /><span>{talk ? (talkState === 'live' ? 'Sprechen' : 'Verbinde…') : hasMic ? 'Sprechen' : 'Kein Mikro'}</span>
+            <button class="red talk" class:on={talk} disabled={!hasMic || lockedByOther} onpointerdown={talkDown} oncontextmenu={(e) => e.preventDefault()}>
+              <Icon icon={talk || (hasMic && !lockedByOther) ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.6em" /><span>{talk ? (talkState === 'live' ? 'Jetzt sprechen' : 'Verbinde…') : !hasMic ? 'Kein Mikro' : lockedByOther ? 'Belegt' : 'Halten zum Sprechen'}</span>
             </button>
             {#if cfg.light}
               <button class="amber" onclick={() => press(cfg.light)}>
@@ -251,6 +292,7 @@
   .row button:disabled { opacity: .4; }
   .row button.on { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--text, #eef2f8); font-weight: 600; }
   .blue { --c: #7aa2ff; } .red { --c: #ff5f6e; } .amber { --c: #ffc861; }
+  .talk { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
   .red.on { animation: talk 1.4s ease-in-out infinite; }
   @keyframes talk { 50% { box-shadow: 0 0 0 5px rgba(255,95,110,.18); } }
   /* Hochformat / schmal: Video oben, Bedienung darunter */

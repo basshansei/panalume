@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.42.0-tuer.4
+
+- **Wechselsprechen wie in der DoorBird-App:** „Halten zum Sprechen“ – solange der Knopf gedrückt ist, geht das Mikrofon zur Tür und der Lautsprecher am Gerät ist stumm (keine Rückkopplung, kein Knistern); loslassen trennt die Sprechverbindung sofort und man hört wieder den Besucher. Auch beendet durch App im Hintergrund, Fenster verlassen oder Zeitablauf.
+- **Nur ein Gerät spricht:** Sperre über `input_boolean.doorbird_sprechen` (Layout → Doorbell → Talk lock). Spricht ein anderes Gerät, zeigt der Knopf „Belegt“.
+- „Ton“ aus beendet das Sprechen nicht mehr; Sprechen schaltet den Ton nicht mehr dauerhaft ein.
+
 ## 0.42.0-tuer.1
 
 - **Panalume 0.42.0 übernommen** (Banner aus Home Assistant, Activity-, Time-picker-, Chips-, Tibber-, Wetterwarnungs-, Luftqualitäts- und Tageslicht-Karte, Medien-Verbesserungen, Seitenleiste je Ansicht ausblendbar u. a. – siehe unten).

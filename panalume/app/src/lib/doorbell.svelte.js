@@ -4,7 +4,7 @@
 // open the door or switch on the night light. Set up in Edit → Layout → Doorbell.
 import { app } from './config.svelte.js';
 
-export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', title: 'Tür', close_secs: 60, talk_secs: 180 };
+export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', title: 'Tür', close_secs: 60, talk_secs: 180, talk_lock: 'input_boolean.doorbird_sprechen' };
 
 /** The doorbell settings, with defaults filled in (null when it's not set up). */
 export function doorbellConfig() {
@@ -52,7 +52,7 @@ export function setDoorbellOffHere(off) {
 /** Entities the pop-up reads, so the dashboard subscribes to them. */
 export function doorbellEntities() {
   const d = doorbellConfig();
-  return d ? [d.event, d.open, d.light].filter(Boolean) : [];
+  return [...(d ? [d.event, d.open, d.light] : []), popupConfig().talk_lock].filter(Boolean);
 }
 
 // Whether the screensaver is covering the dashboard (set by the Screensaver), so live

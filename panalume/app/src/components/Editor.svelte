@@ -23,6 +23,7 @@
     { key: 'title', label: 'Title', type: 'text' },
     { key: 'close_secs', label: 'Close after (seconds without a touch, blank = never)', type: 'number', hint: 'Not while talking.' },
     { key: 'talk_secs', label: 'Stop talking after (seconds)', type: 'number' },
+    { key: 'talk_lock', label: 'Talk lock (input_boolean, blank = none)', type: 'entity', domain: 'input_boolean', hint: 'On while one screen talks, so no second screen can talk at the same time. Default: input_boolean.doorbird_sprechen' },
   ];
   // Settings kept on this screen only (not in the shared layout).
   const screenOpts = $state({ home: screenHome(), device: screenDevice(), hidden: screenHidden(), name: screenName() });
