@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.0-tuer.7
+
+- Aufgeräumt: Der alte Sprechweg über go2rtc (Mikrofon über WebRTC) ist entfernt; WebRTC liefert nur noch das Live-Bild, Ton und Sprechen laufen ausschließlich über SIP.
+
 ## 0.42.0-tuer.6
 
 - **Ton und Sprechen über SIP:** Das Klingel-Pop-up ruft die DoorBird über die Integration SIP Core (Asterisk-App) an, statt Ton über go2rtc zu holen. „Ton“ oder das erste Drücken von „Halten zum Sprechen“ startet den Anruf, Schließen des Pop-ups legt auf. Beim Halten ist das Mikrofon offen und der Lautsprecher stumm, sonst umgekehrt.
