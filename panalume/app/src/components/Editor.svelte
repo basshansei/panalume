@@ -17,12 +17,13 @@
   const DOOR_FIELDS = [
     { key: 'event', label: 'Doorbell (event entity)', type: 'entity', domain: 'event', hint: 'e.g. the DoorBird doorbell event. The pop-up opens when it fires.' },
     { key: 'event_types', label: 'Event types that ring (comma-separated, blank = any)', type: 'text', hint: 'DoorBird: ring' },
-    { key: 'stream', label: 'Camera stream (go2rtc name in the WebRTC Camera integration)', type: 'text', hint: 'e.g. doorbird. Live video, sound and talking over WebRTC. Works inside Home Assistant (sidebar / app), not on the direct port.' },
+    { key: 'stream', label: 'Camera stream (go2rtc name in the WebRTC Camera integration)', type: 'text', hint: 'e.g. doorbird. Nur das Live-Bild (ohne DoorBird-Ton, sonst ist die DoorBird für SIP belegt). Works inside Home Assistant (sidebar / app), not on the direct port.' },
     { key: 'open', label: 'Door opener (button, lock or switch)', type: 'entity', domain: ['button', 'input_button', 'lock', 'switch', 'script'] },
     { key: 'light', label: 'Night light (optional)', type: 'entity', domain: ['button', 'input_button', 'light', 'switch', 'script'] },
     { key: 'title', label: 'Title', type: 'text' },
     { key: 'close_secs', label: 'Close after (seconds without a touch, blank = never)', type: 'number', hint: 'Not while talking.' },
     { key: 'talk_secs', label: 'Stop talking after (seconds)', type: 'number' },
+    { key: 'sip_ext', label: 'SIP-Nummer der Tür (SIP Core / Asterisk)', type: 'text', hint: 'Ton und Sprechen laufen als SIP-Anruf an diese Nummer, Standard 200 (DoorBird). Braucht die Integration SIP Core.' },
     { key: 'talk_lock', label: 'Talk lock (input_boolean, blank = none)', type: 'entity', domain: 'input_boolean', hint: 'On while one screen talks, so no second screen can talk at the same time. Default: input_boolean.doorbird_sprechen' },
   ];
   // Settings kept on this screen only (not in the shared layout).

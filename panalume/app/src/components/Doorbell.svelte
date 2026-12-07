@@ -1,15 +1,14 @@
 <script>
-  // Doorbell pop-up (see lib/doorbell.svelte.js). Live video and the visitor's voice
-  // come over WebRTC from go2rtc through the WebRTC Camera integration's websocket
-  // (/api/webrtc/ws, the same one its webrtc-camera card uses). The microphone is
-  // asked for when the pop-up opens and stays muted until Sprechen is pressed.
-  // WebRTC from Home Assistant's own address only works inside Home Assistant
-  // (ingress), not on the direct port.
+  // Doorbell pop-up (see lib/doorbell.svelte.js). Live-Bild über WebRTC von go2rtc (WebRTC Camera,
+  // /api/webrtc/ws), nur Video. Ton und Sprechen über einen SIP-Anruf an die DoorBird (SIP Core +
+  // Asterisk, lib/sip.js) – go2rtc darf den Ton der DoorBird nicht belegen, sie nimmt nur eine
+  // Sprachverbindung an. Beides geht nur innerhalb von Home Assistant (Ingress), nicht am direkten Port.
   import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { app } from '../lib/config.svelte.js';
   import { states, callService } from '../lib/ha.svelte.js';
   import { webrtc, pressFor } from '../lib/webrtc.js';
+  import { getSip, ensureRegistered, remoteAudio, onSip, sipPossible } from '../lib/sip.js';
   import { doorbell, doorbellConfig, popupConfig, openDoorbell, closeDoorbell, doorbellOffHere } from '../lib/doorbell.svelte.js';
 
   // Ring detection needs the pop-up switched on; an open pop-up (also from a card) uses popupConfig.
@@ -34,67 +33,102 @@
     openDoorbell('ring');
   });
 
-  // ---- WebRTC ----
-  // Watching and listening: one receive-only connection while the pop-up is open.
-  // Talking: a second, send-only connection with the microphone, only while Sprechen
-  // is on, so the doorbell's talk-back channel isn't held open the whole time.
+  // ---- Bild: WebRTC (nur Video) von go2rtc ----
   let video = $state();
   let status = $state('idle'); // idle | connecting | live | error
   let problem = $state('');
-  let hasMic = $state(!!navigator.mediaDevices?.getUserMedia);
+  let live = null;
+
+  function connect(stream) {
+    live?.stop();
+    live = webrtc(stream, {
+      onstate: (s, p) => { status = s; problem = p; },
+      ontrack: (ms) => { if (video && video.srcObject !== ms) { video.srcObject = ms; video.play?.().catch(() => {}); } },
+    });
+  }
+
+  // ---- Ton und Sprechen: SIP-Anruf an die DoorBird über SIP Core / Asterisk ----
+  // Ein Anruf je Pop-up: „Ton“ oder das erste Drücken von „Sprechen“ ruft an, Schließen legt auf.
+  // Wechselsprechen wie in der DoorBird-App: solange Sprechen gehalten wird, ist das Mikrofon
+  // offen und der Lautsprecher hier stumm; sonst ist das Mikrofon stumm.
+  // Die DoorBird nimmt nur einen Anruf gleichzeitig an (auch die DoorBird-App zählt): ist sie
+  // belegt, lehnt sie ab → „Belegt“. Der Schalter talk_lock zeigt den anderen Geräten, dass hier
+  // gerade ein Anruf läuft.
+  const sipOk = sipPossible();
   let sound = $state(false);
   let talk = $state(false);
-  let talkState = $state(''); // '' | connecting | live | error
-  let live = null, talker = null;
+  let call = $state('');      // '' | wait | ringing | live
+  let callErr = $state('');
+  let sip = null, session = null, callToken = 0, mine = false, offSip = null;
 
-  // Wechselsprechen wie in der DoorBird-App: Sprechen gedrückt halten, solange ist der
-  // Lautsprecher hier stumm; loslassen trennt die Sprechverbindung sofort.
-  // Sperre über einen Schalter in HA (talk_lock, Standard input_boolean.doorbird_sprechen),
-  // damit nie zwei Geräte gleichzeitig zur Tür sprechen.
-  let mine = false;
   const lockId = $derived(cfg?.talk_lock || '');
-  const lockedByOther = $derived(!!lockId && states.get(lockId)?.state === 'on' && !talk);
+  const lockedByOther = $derived(!!lockId && states.get(lockId)?.state === 'on' && !mine && !call);
   function setLock(on) {
     if (!lockId || !states.get(lockId)) return;
     callService('input_boolean', on ? 'turn_on' : 'turn_off', {}, { entity_id: lockId });
   }
 
-  function stopTalker() {
-    talkToken++;
-    talker?.stop();
-    talker = null;
-    talkState = '';
+  // Mikrofon und Lautsprecher passend zu Ton/Sprechen schalten.
+  function applyAudio() {
+    try { if (session?.isEstablished?.()) talk ? session.unmute({ audio: true }) : session.mute({ audio: true }); } catch {}
+    const a = remoteAudio();
+    if (a) { a.muted = !(sound && !talk); if (!a.muted) a.play?.().catch(() => {}); }
+  }
+
+  function why(e) {
+    const c = String(e?.cause || ''), code = e?.message?.status_code;
+    if (code === 603 || code === 486 || c === 'Busy' || c === 'Rejected') return 'Belegt – spricht gerade jemand (DoorBird-App)?';
+    if (c === 'User Denied Media Access') return 'Mikrofon nicht freigegeben';
+    if (c === 'Unavailable' || c === 'Not Found' || code === 404) return 'DoorBird nicht bei Asterisk angemeldet';
+    return 'Anruf fehlgeschlagen' + (c ? ' (' + c + ')' : '');
+  }
+
+  async function startCall() {
+    if (call) return;
+    callErr = '';
+    call = 'wait';
+    const my = ++callToken;
+    sip = await getSip();
+    if (my !== callToken) return;
+    if (!sip) { call = ''; callErr = 'SIP Core nicht geladen'; return; }
+    if (!(await ensureRegistered(sip))) { if (my === callToken) { call = ''; callErr = 'SIP nicht angemeldet – bitte neu laden'; } return; }
+    if (my !== callToken) return;
+    if (sip.RTCSession) { call = ''; callErr = 'Auf diesem Gerät läuft schon ein Anruf'; return; }
+    try { await sip.startCall(String(cfg?.sip_ext || '200')); }
+    catch (e) { if (my === callToken) { call = ''; callErr = why(e); } return; }
+    if (my !== callToken) { try { sip.RTCSession?.terminate(); } catch {} return; }
+    session = sip.RTCSession;
+    if (!session) { call = ''; callErr = 'Anruf fehlgeschlagen'; return; }
+    call = 'ringing';
+    try { session.mute({ audio: true }); } catch {}
+    try { sip.stopOutgoingTone?.(); } catch {}   // kein Freizeichen im Raum
+    mine = true;
+    setLock(true);
+    session.on('accepted', () => { if (my !== callToken) return; call = 'live'; try { sip.stopOutgoingTone?.(); } catch {} applyAudio(); });
+    session.on('confirmed', () => { if (my !== callToken) return; call = 'live'; applyAudio(); });
+    session.on('failed', (e) => { if (my !== callToken) return; callErr = why(e); endCall(true); });
+    session.on('ended', () => { if (my !== callToken) return; endCall(true); });
+    offSip = onSip(() => { if (my === callToken && session && !sip?.RTCSession) endCall(true); });
+  }
+
+  function endCall(already) {
+    callToken++;
+    offSip?.(); offSip = null;
+    if (!already) { try { session?.terminate(); } catch {} }
+    session = null;
+    call = '';
+    if (talk) talk = false;
+    const a = remoteAudio(); if (a) a.muted = false;   // SIP Core so hinterlassen, wie es war
     if (mine) { mine = false; setLock(false); }
   }
 
-  // Mikrofon einmal holen (eine Freigabe-Abfrage) und behalten, solange das Pop-up offen ist;
-  // jedes Drücken baut nur noch die kurze Sprechverbindung auf.
-  let micKeep = null, talkToken = 0;
-  let talkErr = $state('');
-  async function getMic() {
-    if (micKeep?.getAudioTracks().some((t) => t.readyState === 'live')) return micKeep;
-    try { micKeep = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-    catch (e) { micKeep = null; talkErr = 'Mikrofon nicht freigegeben' + (e?.name ? ' (' + e.name + ')' : ''); }
-    return micKeep;
-  }
-  function dropMic() { for (const tr of micKeep?.getTracks() || []) tr.stop(); micKeep = null; }
-
   function teardown() {
     clearTimeout(talkTimer);
-    stopTalker();
-    dropMic();
+    endCall();
     live?.stop();
     live = null;
     if (video) video.srcObject = null;
-    status = 'idle'; problem = ''; sound = false; talk = false;
-  }
-
-  function connect(stream) {
-    teardown();
-    live = webrtc(stream, {
-      onstate: (s, p) => { status = s; problem = p; },
-      ontrack: (ms) => { if (video && video.srcObject !== ms) { video.srcObject = ms; video.play?.().catch(() => {}); } },
-    });
+    status = 'idle'; problem = ''; sound = false; talk = false; callErr = '';
   }
 
   // (Re)connect when the pop-up opens or the stream setting changes; nothing else.
@@ -110,40 +144,18 @@
     return () => untrack(teardown);
   });
 
-  // ---- sound and talk ----
-  // Hören nur, wenn Ton an ist und gerade nicht gesprochen wird (sonst Rückkopplung zur Tür).
-  function applySound() {
-    const hear = sound && !talk;
-    if (video) { video.muted = !hear; if (hear) video.play?.().catch(() => {}); }
-  }
   function setSound(on) {
     sound = on;
-    applySound();
+    if (on && !call) startCall();
+    applyAudio();
   }
   let talkTimer;
   function setTalk(on) {
     clearTimeout(talkTimer);
-    stopTalker();
-    talk = !!on && !!cfg?.stream && !lockedByOther;
-    applySound();
-    if (!talk) return;
-    mine = true;
-    setLock(true);
-    talkErr = '';
-    talkState = 'mic';
-    const my = ++talkToken, stream = cfg.stream;
-    getMic().then((ms) => {
-      if (my !== talkToken || !talk) return;              // schon losgelassen
-      if (!ms) { talk = false; stopTalker(); applySound(); return; }
-      talkState = 'connecting';
-      const t = webrtc(stream, {
-        mic: true, micStream: ms, recv: false,
-        onmic: (m) => { if (!m && talker === t) { talkErr = 'Kein Mikrofon'; talk = false; stopTalker(); applySound(); } },
-        onstate: (s, p) => { if (talker !== t) return; talkState = s; if (s === 'live') t.talk(true); if (s === 'error') { talkErr = p || 'Verbindung fehlgeschlagen'; talk = false; stopTalker(); applySound(); } },
-      });
-      talker = t;
-    });
-    talkTimer = setTimeout(() => setTalk(false), Math.max(10, Number(cfg?.talk_secs) || 180) * 1000);
+    talk = !!on && sipOk && !lockedByOther;
+    if (talk && !call) startCall();
+    applyAudio();
+    if (talk) talkTimer = setTimeout(() => setTalk(false), Math.max(10, Number(cfg?.talk_secs) || 180) * 1000);
   }
   // Gedrückt halten: loslassen (auch außerhalb des Knopfs) oder App im Hintergrund beendet das Sprechen.
   function talkDown(e) {
@@ -225,7 +237,7 @@
         <div class="stage">
           <!-- svelte-ignore a11y_media_has_caption -->
           <video bind:this={video} autoplay playsinline muted></video>
-          {#if status === 'live'}<span class="live"><i></i>LIVE{#if sound} · Ton{/if}{#if talk && talkState === 'live'} · Mikro{/if}</span>{/if}
+          {#if status === 'live'}<span class="live"><i></i>LIVE{#if call === 'live' && sound && !talk} · Ton{/if}{#if call === 'live' && talk} · Mikro{/if}</span>{/if}
           {#if status !== 'live'}
             <div class="msg">
               {#if status === 'error'}<Icon icon="mdi:video-off-outline" size="2.4em" /><span>{problem}</span>
@@ -247,12 +259,12 @@
             </div>
           {/if}
           <div class="row">
-            <button class="blue" class:on={sound} onclick={() => setSound(!sound)}>
-              <Icon icon={sound ? 'mdi:volume-high' : 'mdi:volume-off'} size="1.6em" /><span>{sound ? 'Ton an' : 'Ton'}</span>
+            <button class="blue" class:on={sound} disabled={!sipOk || (lockedByOther && !call)} onclick={() => setSound(!sound)}>
+              <Icon icon={sound ? 'mdi:volume-high' : 'mdi:volume-off'} size="1.6em" /><span>{sound ? (call === 'live' ? 'Ton an' : call ? 'Verbinde…' : 'Ton an') : 'Ton'}</span>
             </button>
-            <button class="red talk" class:on={talk} disabled={!hasMic || lockedByOther} onpointerdown={talkDown} oncontextmenu={(e) => e.preventDefault()}>
-              <Icon icon={talk || (hasMic && !lockedByOther) ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.6em" /><span>{talk ? (talkState === 'live' ? 'Jetzt sprechen' : talkState === 'mic' ? 'Mikrofon…' : 'Verbinde…') : !hasMic ? 'Kein Mikro' : lockedByOther ? 'Belegt' : 'Halten zum Sprechen'}</span>
-              {#if talkErr && !talk}<small class="terr">{talkErr}</small>{/if}
+            <button class="red talk" class:on={talk} disabled={!sipOk || lockedByOther} onpointerdown={talkDown} oncontextmenu={(e) => e.preventDefault()}>
+              <Icon icon={talk || (sipOk && !lockedByOther) ? 'mdi:microphone' : 'mdi:microphone-off'} size="1.6em" /><span>{talk ? (call === 'live' ? 'Jetzt sprechen' : 'Verbinde…') : !sipOk ? 'Nur in HA' : lockedByOther ? 'Belegt' : 'Halten zum Sprechen'}</span>
+              {#if callErr && !call}<small class="terr">{callErr}</small>{/if}
             </button>
             {#if cfg.light}
               <button class="amber" onclick={() => press(cfg.light)}>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.0-tuer.6
+
+- **Ton und Sprechen über SIP:** Das Klingel-Pop-up ruft die DoorBird über die Integration SIP Core (Asterisk-App) an, statt Ton über go2rtc zu holen. „Ton“ oder das erste Drücken von „Halten zum Sprechen“ startet den Anruf, Schließen des Pop-ups legt auf. Beim Halten ist das Mikrofon offen und der Lautsprecher stumm, sonst umgekehrt.
+- Das Live-Bild kommt weiter über WebRTC von go2rtc, aber nur noch als Video (der go2rtc-Stream darf den DoorBird-Ton nicht belegen).
+- Lehnt die DoorBird ab (sie nimmt nur einen Anruf an, auch die DoorBird-App zählt), steht „Belegt“ unter dem Knopf. Vor dem Anruf wird SIP bei Bedarf neu angemeldet (z. B. nach dem Aufwachen).
+- Neue Einstellung „SIP-Nummer der Tür“ (Layout → Doorbell), Standard 200.
+
 ## 0.42.0-tuer.5
 
 - **Halten zum Sprechen verbindet zuverlässiger:** Das Mikrofon wird beim ersten Drücken einmal freigegeben und bleibt offen, solange das Pop-up offen ist (beim Schließen wird es beendet); jedes weitere Drücken baut nur noch die kurze Sprechverbindung auf. Eine Freigabe-Abfrage beendet das Sprechen nicht mehr sofort.

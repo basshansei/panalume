@@ -1,10 +1,10 @@
 // Doorbell pop-up: when the doorbell's event entity fires (e.g. a DoorBird "ring"),
 // every screen that hasn't turned it off shows a full-screen pop-up with live video
-// and sound from go2rtc (WebRTC Camera integration), a talk button, and buttons to
+// from go2rtc (WebRTC Camera integration), Ton/Sprechen über einen SIP-Anruf (SIP Core), and buttons to
 // open the door or switch on the night light. Set up in Edit → Layout → Doorbell.
 import { app } from './config.svelte.js';
 
-export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', title: 'Tür', close_secs: 60, talk_secs: 180, talk_lock: 'input_boolean.doorbird_sprechen' };
+export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', title: 'Tür', close_secs: 60, talk_secs: 180, talk_lock: 'input_boolean.doorbird_sprechen', sip_ext: '200' };
 
 /** The doorbell settings, with defaults filled in (null when it's not set up). */
 export function doorbellConfig() {
