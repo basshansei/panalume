@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.11
+
+- Live-Bild: Die Websocket-Adresse wird jetzt mit der Anmeldung der Home-Assistant-Seite um Panalume signiert (dem angemeldeten Benutzer, wie bei der webrtc-camera-Karte), nicht mehr mit Panalumes App-Konto. Home Assistant 2026.12 weist vom App-Konto signierte Adressen beim Websocket ab.
+
 ## 0.44.0-tuer.10
 
 - **Live-Bild im Klingel-Pop-up und auf der Doorbell-Karte wieder da:** Die Stream-Angabe (`url=`) wird jetzt mit in die signierte Adresse genommen. Home Assistant prüft inzwischen auch die Parameter einer signierten Adresse, ein nachträglich angehängtes `&url=` wurde abgewiesen („Kamera-Server nicht erreichbar“).

@@ -26,7 +26,13 @@ export function webrtc(stream, { ontrack, onstate } = {}) {
     let path;
     try {
       // Die Stream-Angabe mitsignieren: Home Assistant prüft auch die Parameter der signierten Adresse.
-      path = (await send({ type: 'auth/sign_path', path: '/api/webrtc/ws?url=' + encodeURIComponent(stream) })).path;
+      const want = { type: 'auth/sign_path', path: '/api/webrtc/ws?url=' + encodeURIComponent(stream) };
+      // Mit der Anmeldung der Home-Assistant-Seite um Panalume signieren (der angemeldete Benutzer, wie die
+      // webrtc-camera-Karte), sonst über Panalumes eigene Verbindung. Eine vom App-Konto signierte Adresse
+      // weist Home Assistant (seit 2026.12) beim Websocket ab.
+      let outer = null;
+      try { outer = window.top.document.querySelector('home-assistant')?.hass; } catch { outer = null; }
+      path = (outer?.callWS ? await outer.callWS(want) : await send(want)).path;
     } catch {
       return state('error', 'Keine Verbindung zur WebRTC-Integration');
     }
