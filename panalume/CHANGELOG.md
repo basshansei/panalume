@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.10
+
+- **Live-Bild im Klingel-Pop-up und auf der Doorbell-Karte wieder da:** Die Stream-Angabe (`url=`) wird jetzt mit in die signierte Adresse genommen. Home Assistant prüft inzwischen auch die Parameter einer signierten Adresse, ein nachträglich angehängtes `&url=` wurde abgewiesen („Kamera-Server nicht erreichbar“).
+
 ## 0.44.0-tuer.9
 
 - **Panalume 0.44.0 übernommen** (alle Neuerungen von 0.43.0 und 0.44.0, siehe unten). Fork-Änderungen bleiben: Klingel-Pop-up mit SIP-Ton/Sprechen und Klingelton, Doorbell-Karte, kein Einstellungs-Rädchen für Nicht-Admins.

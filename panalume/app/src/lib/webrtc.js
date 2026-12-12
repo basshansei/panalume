@@ -25,7 +25,8 @@ export function webrtc(stream, { ontrack, onstate } = {}) {
     state('connecting');
     let path;
     try {
-      path = (await send({ type: 'auth/sign_path', path: '/api/webrtc/ws' })).path;
+      // Die Stream-Angabe mitsignieren: Home Assistant prüft auch die Parameter der signierten Adresse.
+      path = (await send({ type: 'auth/sign_path', path: '/api/webrtc/ws?url=' + encodeURIComponent(stream) })).path;
     } catch {
       return state('error', 'Keine Verbindung zur WebRTC-Integration');
     }
@@ -44,7 +45,7 @@ export function webrtc(stream, { ontrack, onstate } = {}) {
       if (conn.connectionState === 'connected') state('live');
       else if (conn.connectionState === 'failed') state('error', 'Verbindung zur Kamera fehlgeschlagen (VPN aktiv?)');
     };
-    const sock = (ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}&url=${encodeURIComponent(stream)}`));
+    const sock = (ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`));
     const out = (m) => sock.readyState === WebSocket.OPEN && sock.send(JSON.stringify(m));
     sock.onopen = async () => {
       conn.onicecandidate = (ev) => out({ type: 'webrtc/candidate', value: ev.candidate ? ev.candidate.candidate : '' });
