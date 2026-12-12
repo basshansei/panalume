@@ -7,7 +7,7 @@
   import { cards, categories } from '../lib/registry.js';
   import {
     app, layout, DEVICES, DEFAULT_THEME, changed, addCard, selectedCard, selectedPlacement, removeSelected,
-    duplicateSelected, viewName, sidebarOn, copyToView, copyLayout, importConfig, selectionSet, groupSelected, ungroupSelected, ensureEditable, setMode, MODES, DISPLAYS, zoneList, addView, removeView, setView, isPlacedAnywhere, placeExisting, zoneWidth, setMainWidth, screenHome, setScreenHome, screenHidden, setScreenHidden, screenDevice, setScreenDevice, groupCloses, setGroupCloses, setSidebarSide, addFilledView, changeType, otherLayouts, copyToLayout,
+    duplicateSelected, moveToView, viewName, sidebarOn, copyToView, copyLayout, importConfig, selectionSet, groupSelected, ungroupSelected, ensureEditable, setMode, MODES, DISPLAYS, zoneList, addView, removeView, setView, isPlacedAnywhere, placeExisting, zoneWidth, setMainWidth, screenHome, setScreenHome, screenHidden, setScreenHidden, screenDevice, setScreenDevice, groupCloses, setGroupCloses, setSidebarSide, addFilledView, changeType, otherLayouts, copyToLayout,
   } from '../lib/config.svelte.js';
   import { areas, areaCards } from '../lib/area.js';
   import { DOORBELL_DEFAULTS, openDoorbell, doorbellOffHere, setDoorbellOffHere } from '../lib/doorbell.svelte.js';
@@ -108,6 +108,38 @@
     ...(a?.action === 'ha-page' ? [{ key: 'path', label: 'Home Assistant page', type: 'text', placeholder: '/config/devices/dashboard', hint: 'The part of the address after the Home Assistant host, e.g. /lovelace/energy or /history. Template ok. Where Panalume isn\'t opened through Home Assistant (direct port, Docker), use the full address instead.' }] : []),
     ...(a?.action === 'url' ? [{ key: 'url', label: 'URL', type: 'text' }] : []),
   ];
+  // Double tap does nothing unless it's set; a card with one waits a moment after a tap
+  // in case a second one follows (#224).
+  const dblFields = (a) => actFields(a).map((f) => (f.key === 'action' ? { ...f, options: ['none', ...ACTIONS.filter((x) => x !== 'default' && x !== 'none')], hint: 'With a double tap set, a single tap waits a quarter of a second in case a second tap follows.' } : f));
+  // Copy and paste a card's look (its Style tab), remembered on this screen; and saved
+  // styles that cards can use, so changing one changes them all (#177).
+  let styleClip = $state((() => { try { return JSON.parse(localStorage.getItem('hd-style-clip') || 'null'); } catch { return null; } })());
+  function copyStyle(c) {
+    styleClip = $state.snapshot(c.style || {});
+    try { localStorage.setItem('hd-style-clip', JSON.stringify(styleClip)); } catch {}
+    toast('Style copied');
+  }
+  function pasteStyle(list) {
+    if (!styleClip) return;
+    for (const c of list) c.style = structuredClone($state.snapshot(styleClip));
+    changed();
+    toast(list.length > 1 ? `Style pasted on ${list.length} cards` : 'Style pasted');
+  }
+  const selectedCards = () => { const l = zoneList(app.selected.zone); return selectionSet().map((i) => app.config.cards[l[i]?.card]).filter(Boolean); };
+  function saveStyle(c) {
+    const n = prompt('A name for this style, e.g. Glass or Room heading', '');
+    if (!n?.trim()) return;
+    const { use, ...own } = $state.snapshot(c.style || {});
+    app.config.styles ??= {};
+    app.config.styles[n.trim()] = { ...(use ? $state.snapshot(app.config.styles[use] || {}) : {}), ...own };
+    c.style = { use: n.trim() };
+    changed();
+  }
+  const styleNames = $derived(Object.keys(app.config.styles || {}).sort());
+  let editingStyle = $state('');
+
+  // What the card buttons do, under them (#171). Fixed text, no user input.
+  const CARD_ACTIONS_HINT = '<b>Duplicate</b> and <b>Copy to view</b> make separate cards. <b>Copy to layout</b> can put the <i>same</i> card on another device (edit it once, both change) or a separate copy. <b>Move to view</b> moves it on every device. <b>Remove from this device</b> takes it off this view here only; <b>Delete everywhere</b> removes it from every view, device and pop-up.';
   const THEME = [
     { key: 'background', label: 'Page background (css)', type: 'textarea' },
     { key: 'sidebarBg', label: 'Sidebar background', type: 'color' },
@@ -130,6 +162,17 @@
   const unplaced = $derived(Object.values(app.config.cards).filter((c) => !Object.values(layout().zones).some((z) => z.some((p) => p.card === c.id))));
   const label = (c) => `${cards[c.type]?.meta.name || c.type}${c.props?.name ? ' · ' + c.props.name : c.props?.entity ? ' · ' + c.props.entity : c.props?.title ? ' · ' + c.props.title : ''}`;
   const num = (k, v) => { ensureEditable(); const p = selectedPlacement(); p[k] = Math.max(k === 'w' || k === 'h' ? 20 : 0, Number(v) || 0); changed(); };
+  // The Size boxes: while typing, only a size the card can have is used, so the box can be
+  // cleared and retyped (#243). On leaving it, a number that's too small becomes the smallest
+  // and an empty box goes back to the card's size.
+  let sizing = '';
+  const sizeOf = () => `${app.view}|${app.selected?.zone}|${app.selected?.index}`;
+  const typeSize = (k, v) => { if (v !== '' && Number(v) >= (k === 'w' || k === 'h' ? 20 : 0)) num(k, v); };
+  function leaveSize(k, el) {
+    if (sizing !== sizeOf()) return; // another card was picked meanwhile
+    if (el.value !== '' && Number(el.value) !== selectedPlacement()?.[k]) num(k, el.value);
+    el.value = selectedPlacement()?.[k] ?? '';
+  }
   const multiCount = $derived(selectionSet().length);
   function align(k) {
     ensureEditable();
@@ -259,6 +302,7 @@
           <button class="sm" onclick={groupSelected}><Icon icon="mdi:group" size="1em" /> Group (Ctrl+G)</button>
           <button class="sm" onclick={ungroupSelected}><Icon icon="mdi:ungroup" size="1em" /> Ungroup</button>
         </div>
+        {#if styleClip}<div class="row"><button class="sm" onclick={() => pasteStyle(selectedCards())}><Icon icon="mdi:content-paste" size="1em" /> Paste style on all {multiCount}</button></div>{/if}
         <h4>Align &amp; size</h4>
         <div class="row">
           {#each [['left', 'mdi:align-horizontal-left'], ['top', 'mdi:align-vertical-top'], ['width', 'mdi:arrow-expand-horizontal'], ['height', 'mdi:arrow-expand-vertical']] as [k, ic]}
@@ -284,11 +328,13 @@
         {/each}
         <p class="hint">Drag any selected card to move them all. Shift/Ctrl-click to add or remove cards; drag a box on empty space to select.</p>
         <div class="row danger">
-          <select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) copyToView(v); }} title="Copy to another view"><option value="">Copy to view…</option>{#each app.config.views as v (v.id)}<option value={v.id}>{viewName(v)}{v.id === app.view ? ' (this view)' : ''}</option>{/each}</select>
-          {#if otherLayouts().length}<select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) copyToLayout(v); }} title="Put it on another device's layout too"><option value="">Copy to layout…</option>{#each otherLayouts() as d (d)}<option value={d}>{DEVICES[d].label}</option>{/each}</select>{/if}
-          <button class="sm" onclick={() => removeSelected(false)} title="Takes them off this device's layout only. They stay on other layouts and in pop-ups."><Icon icon="mdi:eye-off-outline" size="1em" /> Remove from this layout</button>
-          <button class="sm red" onclick={() => confirm(`Delete ${multiCount} cards from every layout?`) && removeSelected(true)}><Icon icon="mdi:delete-outline" size="1em" /> Delete</button>
+          <select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) copyToView(v); }} title="A separate copy on another view: editing one doesn't change the other"><option value="">Copy to view…</option>{#each app.config.views as v (v.id)}<option value={v.id}>{viewName(v)}{v.id === app.view ? ' (this view)' : ''}</option>{/each}</select>
+          <select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) moveToView(v); }} title="Move it to another view, on every device's layout"><option value="">Move to view…</option>{#each app.config.views.filter((v) => v.id !== app.selected?.zone) as v (v.id)}<option value={v.id}>{viewName(v)}</option>{/each}</select>
+          {#if otherLayouts().length}<select class="sm" value="" onchange={(e) => { const [d, how] = e.currentTarget.value.split('|'); e.currentTarget.value = ''; if (d) copyToLayout(d, how === 'copy'); }} title="Put it on another device's layout"><option value="">Copy to layout…</option>{#each otherLayouts() as d (d)}<option value={d}>{DEVICES[d].label}: the same card (changes in step)</option><option value="{d}|copy">{DEVICES[d].label}: a separate copy</option>{/each}</select>{/if}
+          <button class="sm" onclick={() => removeSelected(false)} title="Takes them off this device's layout only. They stay on other layouts and in pop-ups."><Icon icon="mdi:eye-off-outline" size="1em" /> Remove from this device</button>
+          <button class="sm red" onclick={() => confirm(`Delete ${multiCount} cards from every layout?`) && removeSelected(true)} title="Deletes them from every view, every device and every pop-up"><Icon icon="mdi:delete-outline" size="1em" /> Delete everywhere</button>
         </div>
+        <p class="hint">{@html CARD_ACTIONS_HINT}</p>
       {:else if !card}
         <p class="hint">Select a card to edit it, or use <b>Add</b> to create one. Drag cards to move them; drag any edge or corner to resize. Hold Shift for pixel-precise moves. Arrow keys nudge, Delete removes, Ctrl+D duplicates.</p>
       {:else}
@@ -347,6 +393,12 @@
           <div class="fields">{#each def?.meta.fields || [] as f (f.key)}<Field obj={card.props} {f} hide={f.section && card.props.hide?.[f.section]} ontoggle={f.section ? () => toggleSection(f.section) : null} />{/each}</div>
           <Field obj={card} f={{ key: 'visible', label: 'Visible when (template, blank = always)', type: 'text', placeholder: "{{ is_state('sun.sun','below_horizon') }}" }} />
         {:else if section === 'style'}
+          <div class="row">
+            <button class="sm" onclick={() => copyStyle(card)}><Icon icon="mdi:content-copy" size="1em" /> Copy style</button>
+            <button class="sm" disabled={!styleClip} onclick={() => pasteStyle([card])}><Icon icon="mdi:content-paste" size="1em" /> Paste style</button>
+            <button class="sm" onclick={() => saveStyle(card)}><Icon icon="mdi:palette-swatch-outline" size="1em" /> Save as a saved style…</button>
+          </div>
+          {#if styleNames.length}<div class="fields"><Field obj={card.style} f={{ key: 'use', label: 'Use a saved style', type: 'select', options: [{ value: '', label: 'None' }, ...styleNames.map((n) => ({ value: n, label: n }))], hint: 'Picking one starts the card afresh from that style; anything you then set below wins over it. Edit saved styles in the Theme tab.' }} onset={(v) => { card.style = v ? { use: v } : { ...card.style, use: '' }; changed(); }} /></div>{/if}
           <div class="fields">{#each STYLE as f (f.key)}<Field obj={card.style} {f} />{/each}</div>
           <button class="sm" onclick={() => { card.style = {}; changed(); }}>Reset style</button>
         {:else if section === 'actions'}
@@ -354,11 +406,13 @@
           <div class="fields">{#each actFields(card.tap) as f (f.key)}<Field obj={card.tap} {f} />{/each}</div>
           <h4>Hold</h4>
           <div class="fields">{#each actFields(card.hold) as f (f.key)}<Field obj={card.hold} {f} />{/each}</div>
+          <h4>Double tap</h4>
+          {#if card.double_tap}<div class="fields">{#each dblFields(card.double_tap) as f (f.key)}<Field obj={card.double_tap} {f} />{/each}</div>{/if}
           <Field obj={card} f={{ key: 'popupHeight', label: 'Height when shown inside a pop-up', type: 'number' }} />
         {:else}
           <div class="grid4">
             {#each [['x', 'X'], ['y', 'Y'], ['w', 'Width'], ['h', 'Height']] as [k, l]}
-              <label>{l}<input type="number" step="10" value={place[k]} oninput={(e) => num(k, e.currentTarget.value)} /></label>
+              <label>{l}<input type="number" step="10" value={place[k]} onfocus={() => (sizing = sizeOf())} oninput={(e) => typeSize(k, e.currentTarget.value)} onblur={(e) => leaveSize(k, e.currentTarget)} /></label>
             {/each}
           </div>
           <div class="row">
@@ -368,12 +422,14 @@
           </div>
         {/if}
         <div class="row danger">
-          <button class="sm" onclick={duplicateSelected}><Icon icon="mdi:content-copy" size="1em" /> Duplicate</button>
-          <select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) copyToView(v); }} title="Copy to another view"><option value="">Copy to view…</option>{#each app.config.views as v (v.id)}<option value={v.id}>{viewName(v)}{v.id === app.view ? ' (this view)' : ''}</option>{/each}</select>
-          {#if otherLayouts().length}<select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) copyToLayout(v); }} title="Put it on another device's layout too"><option value="">Copy to layout…</option>{#each otherLayouts() as d (d)}<option value={d}>{DEVICES[d].label}</option>{/each}</select>{/if}
-          <button class="sm" onclick={() => removeSelected(false)} title="Takes it off this device's layout only. It stays on other layouts and in pop-ups."><Icon icon="mdi:eye-off-outline" size="1em" /> Remove from this layout</button>
-          <button class="sm red" onclick={() => (multiCount < 2 || confirm(`Delete all ${multiCount} cards in this group?`)) && removeSelected(true)}><Icon icon="mdi:delete-outline" size="1em" /> Delete{multiCount > 1 ? ` group (${multiCount})` : ''}</button>
+          <button class="sm" onclick={duplicateSelected} title="A separate copy next to this one, on this view"><Icon icon="mdi:content-copy" size="1em" /> Duplicate here</button>
+          <select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) copyToView(v); }} title="A separate copy on another view: editing one doesn't change the other"><option value="">Copy to view…</option>{#each app.config.views as v (v.id)}<option value={v.id}>{viewName(v)}{v.id === app.view ? ' (this view)' : ''}</option>{/each}</select>
+          <select class="sm" value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) moveToView(v); }} title="Move it to another view, on every device's layout"><option value="">Move to view…</option>{#each app.config.views.filter((v) => v.id !== app.selected?.zone) as v (v.id)}<option value={v.id}>{viewName(v)}</option>{/each}</select>
+          {#if otherLayouts().length}<select class="sm" value="" onchange={(e) => { const [d, how] = e.currentTarget.value.split('|'); e.currentTarget.value = ''; if (d) copyToLayout(d, how === 'copy'); }} title="Put it on another device's layout"><option value="">Copy to layout…</option>{#each otherLayouts() as d (d)}<option value={d}>{DEVICES[d].label}: the same card (changes in step)</option><option value="{d}|copy">{DEVICES[d].label}: a separate copy</option>{/each}</select>{/if}
+          <button class="sm" onclick={() => removeSelected(false)} title="Takes it off this device's layout only. It stays on other layouts and in pop-ups."><Icon icon="mdi:eye-off-outline" size="1em" /> Remove from this device</button>
+          <button class="sm red" onclick={() => (multiCount < 2 || confirm(`Delete all ${multiCount} cards in this group?`)) && removeSelected(true)}><Icon icon="mdi:delete-outline" size="1em" /> Delete{multiCount > 1 ? ` group (${multiCount})` : ''} everywhere</button>
         </div>
+        <p class="hint">{@html CARD_ACTIONS_HINT}</p>
       {/if}
     {:else if app.panel === 'layout'}
       <h4>Devices</h4>
@@ -390,10 +446,14 @@
         <div class="fields">
           <Field obj={{ mode: app.config.layouts[app.device].mode }} f={{ key: 'mode', label: `${DEVICES[app.device].label} shows`, type: 'select', options: Object.entries(MODES).map(([value, label]) => ({ value, label })) }} onset={(v) => (v === 'custom' || confirm('Discard this device\'s own layout?')) && setMode(app.device, v)} />
         </div>
+        {#if app.config.layouts[app.device].mode === 'auto'}<div class="fields"><Field obj={app.config.layouts[app.device]} f={{ key: 'pin_nav', label: 'Keep the navigation at the top while scrolling', type: 'bool', hint: 'The Navigation card from the sidebar stays in a bar across the top, instead of scrolling away with each view.' }} /></div>{/if}
         <p class="hint">{app.config.layouts[app.device].mode === 'custom' ? 'This device has its own layout. Cards added anywhere are still added here too.' : 'Edits here change the tablet layout' + (app.config.layouts[app.device].mode === 'auto' ? ' — or drag something to start a custom phone layout.' : '.')}</p>
       {/if}
       <div class="fields">
         <Field obj={app.config.layouts[app.device]} f={{ key: 'kiosk', label: `Hide Home Assistant's header bar on ${app.device === 'tablet' ? 'tablets' : DEVICES[app.device].label.toLowerCase() + 's'}`, type: 'bool' }} />
+        {#if app.config.layouts[app.device].kiosk}<Field obj={app.config.layouts[app.device]} f={{ key: 'kiosk_sidebar', label: 'Hide its sidebar too', type: 'bool', hint: 'Home Assistant\'s own menu down the side. It comes back when you leave Panalume, or with a long press in the top-right corner.' }} />{/if}
+        <Field obj={app.config.layouts[app.device]} f={{ key: 'hide_pencil', label: `Hide the edit pencil on ${app.device === 'tablet' ? 'tablets' : DEVICES[app.device].label.toLowerCase() + 's'}`, type: 'bool', hint: 'For wall panels. With this or the header bar hidden, a long press in the top-right corner brings both back for 3 minutes (and for as long as you\'re editing). Only people allowed to edit can edit.' }} />
+        {#if app.config.layouts[app.device].hide_pencil || app.config.layouts[app.device].kiosk}<Field obj={app.config.layouts[app.device]} f={{ key: 'unlock_pin', label: 'PIN for the hidden corner (optional)', type: 'text', placeholder: '1234', hint: 'Asked for on a keypad before the corner brings the header and pencil back. Keeps curious visitors out; it isn\'t a security lock.' }} />{/if}
         <Field obj={app.config.layouts[app.device]} f={{ key: 'display', label: `Sizing on ${app.device === 'tablet' ? 'tablets' : DEVICES[app.device].label.toLowerCase() + 's'}`, type: 'select', options: Object.entries(DISPLAYS).map(([value, label]) => ({ value, label })) }} />
         <Field obj={app.config.layouts[app.device]} f={{ key: 'home_view', label: `Home view on ${app.device === 'tablet' ? 'tablets' : DEVICES[app.device].label.toLowerCase() + 's'}`, type: 'select', options: [{ value: '', label: 'The first view' }, ...app.config.views.map((v) => ({ value: v.id, label: viewName(v) }))], hint: 'The view this device opens on and goes back to. ?view= in the address does the same and wins.' }} />
         <Field obj={screenOpts} f={{ key: 'home', label: 'Home view on this screen only', type: 'select', options: [{ value: '', label: 'Same as above' }, ...app.config.views.map((v) => ({ value: v.id, label: viewName(v) }))], hint: 'Saved on this screen, e.g. the kitchen tablet going to Kitchen and the living-room one to Living room, even in kiosk apps that can\'t change the address.' }} onset={(v) => { screenOpts.home = v; setScreenHome(v); }} />
@@ -401,6 +461,8 @@
         <Field obj={screenOpts} f={{ key: 'hidden', label: 'Views left out on this screen', type: 'views', hint: 'Saved on this screen only, e.g. a tablet for visitors that shouldn\'t offer the energy or calendar views. They\'re left out of the Navigation card and the views menu here. It tidies what the screen offers; it isn\'t a lock.' }} onset={(v) => { screenOpts.hidden = v; setScreenHidden(v); }} />
         <Field obj={app.config.layouts[app.device]} f={{ key: 'return_mins', label: 'Go back to the home view after (minutes without a touch, blank = never)', type: 'number', hint: 'For wall tablets left on another page. ?return=5 in the address does the same and wins.' }} />
         <Field obj={app.config.layouts[app.device]} f={{ key: 'popup_secs', label: 'Close pop-ups after (seconds without a touch, blank = never)', type: 'number', hint: 'Each touch inside the pop-up starts the count again.' }} />
+        <Field obj={app.config.layouts[app.device]} f={{ key: 'swipe_views', label: 'Swipe left and right to change view', type: 'bool', hint: 'A quick sideways swipe goes to the next or previous view. Swipes that start on a slider, button, map or anything that scrolls sideways are left to it.' }} />
+        {#if app.config.layouts[app.device].swipe_views}<Field obj={app.config.layouts[app.device]} f={{ key: 'swipe_wrap', label: 'Go round from the last view to the first', type: 'bool' }} />{/if}
         <Field obj={app.config.layouts[app.device]} f={{ key: 'fill_bottom', label: 'Use the screen right down to the bottom edge', type: 'bool', hint: 'For a wall iPad: cards go under the home bar line instead of stopping short of it. Leave off if you tap cards at the very bottom of the screen.' }} />
         <Field obj={app.config.layouts[app.device]} f={{ key: 'saver_mins', label: 'Screensaver after (minutes without a touch, blank = never)', type: 'number', hint: 'A dim clock, or your photos, until the screen is tapped. ?saver=10 in the address does the same.' }} />
         {#if Number(app.config.layouts[app.device].saver_mins) > 0}
@@ -462,7 +524,8 @@
             <Field obj={v} f={{ key: 'name', label: 'Name', type: 'text' }} />
             <Field obj={v} f={{ key: 'icon', label: 'Icon', type: 'icon' }} />
             <Field obj={v} f={{ key: 'image', label: 'Image (URL or path — shown instead of the icon)', type: 'text' }} />
-            <Field obj={v} f={{ key: 'background', label: 'Background (overrides theme)', type: 'text' }} />
+            <Field obj={v} f={{ key: 'background', label: 'Background (overrides theme, template ok)', type: 'text', placeholder: "url(/local/fog.svg) center / cover", hint: 'Any CSS background, or a template that gives one, e.g. a different picture or gradient for each kind of weather.' }} />
+            <Field obj={v} f={{ key: 'css', label: 'Custom CSS for this view (template ok)', type: 'textarea', placeholder: "&::before { content: ''; position: absolute; inset: 0; … }", hint: 'Plain declarations style the view itself; rules such as &::before or & .card style what\'s in it. @keyframes can go here or in a card\'s Custom CSS.' }} />
             <Field obj={v} f={{ key: 'badge', label: 'Badge (template)', type: 'text', placeholder: "{{ is_state('binary_sensor.kitchen_motion', 'on') }}", hint: 'Shown on the view\'s icon in the Navigation card and the views menu: a dot when this is true, or an icon if it gives an icon name (mdi:walk). Empty or false shows nothing.' }} />
             {#if v.badge}<Field obj={v} f={{ key: 'badge_color', label: 'Badge colour (blank = accent)', type: 'color' }} />{/if}
             <Field obj={v} f={{ key: 'no_sidebar', label: 'Hide the sidebar on this view', type: 'bool', hint: 'For views you reach another way, e.g. a room opened from a Rooms view, with a Back button instead. The view gets the full width.' }} />
@@ -483,6 +546,19 @@
     {:else if app.panel === 'theme'}
       <div class="fields">{#each THEME as f (f.key)}<Field obj={app.config.theme} {f} />{/each}</div>
       <button class="sm" onclick={() => { app.config.theme = { ...DEFAULT_THEME }; changed(); }}>Reset theme</button>
+      <h4>Saved styles</h4>
+      {#if !styleNames.length}<p class="hint">None yet. In a card's Style tab, <b>Save as a saved style…</b> turns its look into one that other cards can use.</p>{/if}
+      {#each styleNames as n (n)}
+        {@const users = Object.values(app.config.cards).filter((c) => c.style?.use === n).length}
+        <div class="view" class:cur={editingStyle === n}>
+          <div class="row">
+            <button class="sm" onclick={() => (editingStyle = editingStyle === n ? '' : n)}><Icon icon="mdi:palette-swatch-outline" size="1em" /> {n}</button>
+            <span class="hint">{users} card{users === 1 ? '' : 's'}</span>
+            <button class="sm red" onclick={() => { if (!confirm(`Delete the saved style ${n}? Cards using it keep their own settings.`)) return; for (const c of Object.values(app.config.cards)) if (c.style?.use === n) delete c.style.use; delete app.config.styles[n]; changed(); }}><Icon icon="mdi:delete-outline" size="1em" /></button>
+          </div>
+          {#if editingStyle === n}<div class="fields">{#each STYLE as f (f.key)}<Field obj={app.config.styles[n]} {f} />{/each}</div>{/if}
+        </div>
+      {/each}
     {/if}
   </div>
 </aside>

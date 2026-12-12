@@ -12,6 +12,9 @@
       { key: 'name', label: 'Name', type: 'text' },
       { key: 'icon', label: 'Icon', type: 'icon' },
       { key: 'layout', label: 'Layout', type: 'select', options: [{ value: '', label: 'Full (slider and colours)' }, { value: 'vertical', label: 'Vertical (like a button)' }, { value: 'horizontal', label: 'Horizontal (like a button)' }, { value: 'icon', label: 'Icon (like a button)' }], hint: 'The button-style layouts match Button cards beside them. Tap to switch the light, hold for brightness and colours.' },
+      { key: 'icon_name', label: 'Name with the Icon layout', type: 'select', options: [{ value: '', label: 'Hidden' }, { value: 'below', label: 'Below the icon' }, { value: 'above', label: 'Above the icon' }], hint: 'The Icon layout shows just the icon unless you pick a place for the name here.' },
+      { key: 'effects', label: 'Effect picker', type: 'bool', hint: 'Show effects published by the light. Only the full layout shows effects.' },
+      { key: 'effect_favourites', label: 'Favourite effects (one per line)', type: 'textarea', hint: 'Up to three quick buttons, in this order. Names must match the light’s effects exactly; unsupported names are skipped. Leave blank for just the picker.' },
       { key: 'simple_off', label: 'Simple when off', type: 'bool', hint: "When the light's off the card shows just its name and icon (tap to turn it on); the rest appears once it's on." },
       { key: 'colours', label: 'Colour buttons (pick up to 6, or type colours)', type: 'swatches', section: 'colours', placeholder: '#ff4d4d, #ffc861, #5bd88f, #4fb4ff, #b48cff' },
     ],
@@ -30,7 +33,7 @@
   import { callService, states } from '../lib/ha.svelte.js';
   let { props, h = 170 } = $props();
   // "Simple when off": these parts only show while the light is on.
-  const OFF_HIDE = new Set(['brightness', 'temp', 'colours', 'state', 'members']);
+  const OFF_HIDE = new Set(['brightness', 'temp', 'colours', 'state', 'members', 'effects']);
   const show = (k) => !props.hide?.[k] && !(props.simple_off && !on && OFF_HIDE.has(k));
   const e = $derived(ent(props.entity));
   const a = $derived(e?.attributes || {});
@@ -46,6 +49,16 @@
   const members = $derived(Array.isArray(a.entity_id) ? a.entity_id : null);
   const membersOn = $derived(members ? members.filter((m) => states.get(m)?.state === 'on').length : 0);
   const swatches = $derived(String(t(props.colours) || '#ff4d4d, #ffc861, #5bd88f, #4fb4ff, #b48cff').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 6));
+  // Effects belong to the integration: preserve its names, order and stop option.
+  const effects = $derived(Array.isArray(a.effect_list) ? [...new Set(a.effect_list.filter((fx) => typeof fx === 'string' && fx.trim()))] : []);
+  const effectsEnabled = $derived(!!props.effects && effects.length > 0 && show('effects'));
+  const effectReady = $derived(!!e && !['unknown', 'unavailable'].includes(e.state));
+  const favourites = $derived([...new Set(String(t(props.effect_favourites) || '').split('\n').map((fx) => fx.trim()).filter((fx) => effects.includes(fx)))].slice(0, 3));
+  const currentEffect = $derived(on && effects.includes(a.effect) ? a.effect : '');
+  const effectLabel = $derived(`Effect for ${t(props.name) || name(e)}`);
+  function setEffect(effect) {
+    if (effectReady && effects.includes(effect)) return svc({ effect });
+  }
   function hexRgb(c) {
     const m = c.match(/^#([0-9a-f]{6})$/i);
     if (!m) return null;
@@ -55,12 +68,17 @@
   const compact = $derived(h < 150);
   // Button-style layouts, to sit alongside Button cards.
   const tile = $derived(['vertical', 'horizontal', 'icon'].includes(props.layout) ? props.layout : '');
+  // The Icon layout's name, if the card asks for it: 'below' or 'above' the icon.
+  const iconName = $derived(tile === 'icon' && ['below', 'above'].includes(props.icon_name) ? props.icon_name : '');
   const stateLine = $derived(on ? (dimmable ? `${pct}%` : stateWord('light', null, 'on') || 'On') : e?.state === 'off' ? stateWord('light', null, 'off') || 'Off' : e?.state || '—');
 </script>
 
 {#if tile}
-<div class="tile {tile}" class:on style="--lc:{color}">
+<div class="tile {tile}" class:on class:named={iconName} style="--lc:{color}">
+  {#if show('glow')}<div class="glow" style="opacity:{on ? 0.25 + (pct / 100) * 0.75 : 0}"></div>{/if}
+  {#if iconName === 'above'}<div class="name">{t(props.name) || name(e)}</div>{/if}
   <div class="tic"><Icon icon={t(props.icon) || entityIcon(e)} size={tile === 'icon' ? '2.4em' : '1.6em'} /></div>
+  {#if iconName === 'below'}<div class="name">{t(props.name) || name(e)}</div>{/if}
   {#if tile !== 'icon'}
     <div class="txt">
       <div class="name">{t(props.name) || name(e)}</div>
@@ -70,7 +88,7 @@
 </div>
 {:else}
 
-<div class="light" class:simple={props.simple_off && !on} class:on class:compact style="--lc:{color}">
+<div class="light" class:simple={props.simple_off && !on} class:on class:compact class:withEffects={effectsEnabled} style="--lc:{color}">
   {#if show('glow')}<div class="glow" style="opacity:{on ? 0.25 + (pct / 100) * 0.75 : 0}"></div>{/if}
   <div class="top">
     <button class="ic" data-stop onclick={() => e && toggle(e)} aria-label="Toggle">
@@ -89,8 +107,26 @@
 
   {#if dimmable && show('brightness')}
     <div class="bri">
-      <Slider value={pct} min={1} max={100} color={canMix ? 'linear-gradient(90deg, color-mix(in srgb, var(--lc) 45%, transparent), var(--lc))' : 'var(--lc)'} height={compact ? 34 : 42}
+      <Slider value={pct} min={1} max={100} color={canMix ? 'linear-gradient(90deg, color-mix(in srgb, var(--lc) 45%, transparent), var(--lc))' : 'var(--lc)'} height={compact || effectsEnabled ? 34 : 42}
         label={on ? '' : 'Off'} unit="%" onchange={(v) => svc({ brightness_pct: v })} />
+    </div>
+  {/if}
+
+  {#if effectsEnabled}
+    <div class="effects" data-stop>
+      {#if favourites.length}
+        <div class="favourites">
+          {#each favourites as effect}
+            <button disabled={!effectReady} class:active={currentEffect === effect} aria-pressed={currentEffect === effect}
+              aria-label={`${effect} · ${effectLabel}`} title={effect} onclick={() => setEffect(effect)}>{effect}</button>
+          {/each}
+        </div>
+      {/if}
+      <select disabled={!effectReady} aria-label={effectLabel} value={currentEffect}
+        onchange={(event) => setEffect(event.currentTarget.value)}>
+        <option value="" disabled>Choose effect…</option>
+        {#each effects as effect}<option value={effect}>{effect}</option>{/each}
+      </select>
     </div>
   {/if}
 
@@ -115,6 +151,15 @@
 
 <style>
   .light { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; isolation: isolate; }
+  .withEffects { gap: 6px; }
+  .effects { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: none; }
+  .favourites { display: flex; gap: 6px; min-width: 0; }
+  .favourites button, .effects select { box-sizing: border-box; font: inherit; font-size: .8em; color: inherit; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; min-height: 32px; }
+  .favourites button { flex: 1 1 0; min-width: 0; padding: 5px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .favourites button.active { background: color-mix(in srgb, var(--accent) 30%, transparent); border-color: var(--accent); }
+  .effects select { width: 100%; padding: 4px 8px; color-scheme: dark; }
+  .favourites button:disabled, .effects select:disabled { opacity: .5; cursor: default; }
+  .favourites button:focus-visible, .effects select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .simple { justify-content: center; }
   .glow { position: absolute; inset: calc(var(--pad) * -1); z-index: -1; pointer-events: none; transition: opacity .5s, background .5s;
     background: radial-gradient(90% 120% at 12% 10%, color-mix(in srgb, var(--lc) 45%, transparent), transparent 65%); }
@@ -130,11 +175,14 @@
   .quick button:active { transform: scale(.88); }
   .warm { background: #ffb46b; } .neutral { background: #fff1dc; } .cool { background: #cfe3ff; }
   /* The button-style layouts: the same shapes as the Button card. */
-  .tile { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; }
+  .tile { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0; isolation: isolate; }
   .tile.horizontal { flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; }
   .tile.icon { align-items: center; justify-content: center; }
   .tic { width: 2.6em; height: 2.6em; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.08); color: var(--muted); transition: all .25s; flex: none; }
   .tile.icon .tic { width: auto; height: auto; background: none; }
+  .tile.icon .glow { background: radial-gradient(70% 90% at 50% 45%, color-mix(in srgb, var(--lc) 45%, transparent), transparent 70%); }
+  .tile.icon.named { gap: 4px; }
+  .tile.icon .name { max-width: 100%; text-align: center; font-size: .9em; }
   .tile.on .tic { background: color-mix(in srgb, var(--lc) 22%, transparent); color: var(--lc); }
   .tile.icon.on .tic { background: none; }
   .tile .state { font-size: .88em; margin-top: 2px; }

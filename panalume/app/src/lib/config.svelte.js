@@ -125,7 +125,7 @@ export function layout(dev = app.device) {
   if (l.mode === 'same') return ls.tablet;
   // Outside editing, hidden cards are left out of the automatic phone layout, so
   // the rest close up (and small cards re-pair) instead of leaving gaps.
-  return reflow(ls.tablet, l.width, app.config.views, app.config.cards, app.editing ? null : (p) => cardHidden(app.config.cards[p.card]));
+  return reflow(ls.tablet, l.width, app.config.views, app.config.cards, app.editing ? null : (p) => cardHidden(app.config.cards[p.card]), !!l.pin_nav);
 }
 
 /** Which stored layout edits on this device go to. */
@@ -249,6 +249,7 @@ function normalise(c) {
   c.style ??= {};
   c.tap ??= {};
   c.hold ??= {};
+  c.double_tap ??= {};
   // Cameras imported from ha-fusion were saved as "more-info"; they now open full screen.
   if (c.type === 'camera' && c.tap.action === 'more-info' && !c.tap.entity) delete c.tap.action;
   return c;
@@ -491,19 +492,24 @@ export function otherLayouts() {
 
 /** Put the selected card(s) on another device's layout too, in the same view, in about the
  * same place (scaled to that layout's width), or below its cards if that spot is taken. */
-export function copyToLayout(dev) {
+/** Put the selected card(s) on another device's layout: the same card (so editing it
+ *  changes it on both), or with `separate`, a copy of its own. */
+export function copyToLayout(dev, separate = false) {
   const zone = app.selected?.zone;
   const dst = app.config.layouts[dev];
   if (!zone || !dst) return;
   const src = zoneList(zone);
   const list = zoneList(zone, dst);
-  const ps = selectionSet().map((i) => src[i]).filter((p) => !list.some((q) => q.card === p.card));
+  const ps = selectionSet().map((i) => src[i]).filter((p) => separate || !list.some((q) => q.card === p.card));
   if (!ps.length) return toast(`Already on the ${DEVICES[dev].label.toLowerCase()} layout`);
+  // A separate copy is a new card with the same settings.
+  const newId = new Map(separate ? ps.map((p) => [p.card, uid()]) : []);
+  for (const [old, id] of newId) app.config.cards[id] = { ...$state.snapshot(app.config.cards[old]), id };
   const k = zoneWidth(zone, dst) / (zoneWidth(zone) || 1);
   const W = zoneWidth(zone, dst);
   const copies = ps.map((p) => {
     const w = Math.min(Math.max(GRID * 4, Math.round((p.w * k) / GRID) * GRID), W - GRID * 4);
-    return { ...$state.snapshot(p), x: Math.max(GRID * 2, Math.min(Math.round((p.x * k) / GRID) * GRID, W - w - GRID * 2)), w };
+    return { ...$state.snapshot(p), card: newId.get(p.card) || p.card, x: Math.max(GRID * 2, Math.min(Math.round((p.x * k) / GRID) * GRID, W - w - GRID * 2)), w };
   });
   const group = ps.length > 1 ? uid() : null;
   for (const q of copies) { if (group) q.group = group; else delete q.group; }
@@ -515,7 +521,7 @@ export function copyToLayout(dev) {
   }
   list.push(...copies);
   changed();
-  toast(`Copied ${copies.length > 1 ? copies.length + ' cards' : 'the card'} to the ${DEVICES[dev].label.toLowerCase()} layout`);
+  toast(`${separate ? 'Copied' : 'Put'} ${copies.length > 1 ? copies.length + ' cards' : 'the card'} ${separate ? 'to' : 'on'} the ${DEVICES[dev].label.toLowerCase()} layout${separate ? '' : ' too'}`);
 }
 
 export function copyToView(view) {
@@ -547,6 +553,36 @@ export function copyToView(view) {
   changed();
   const name = viewName(app.config.views.find((v) => v.id === view)) || view;
   toast(`Copied ${ids.size > 1 ? ids.size + ' cards' : 'the card'} to ${name}`);
+}
+
+/** Move the selected card(s) to another view, on every layout they're on: the same
+ *  card, just somewhere else; at the same spot if it's free, otherwise below. */
+export function moveToView(view) {
+  ensureEditable();
+  const zone = app.selected?.zone;
+  if (!zone || zone === view) return;
+  const src = zoneList(zone);
+  const ids = new Set(selectionSet().map((i) => src[i]?.card).filter(Boolean));
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (const l of new Set([layout(), ...storedLayouts()])) {
+    const from = l.zones[zone] || [];
+    const ps = from.filter((p) => ids.has(p.card));
+    if (!ps.length) continue;
+    l.zones[zone] = from.filter((p) => !ids.has(p.card));
+    const dst = zoneList(view, l);
+    const moved = ps.map((p) => $state.snapshot(p));
+    const w = zoneWidth(view, l);
+    if (moved.some((q) => q.x + q.w > w || dst.some((r) => hit(q, r)))) {
+      const x0 = Math.min(...moved.map((q) => q.x)), y0 = Math.min(...moved.map((q) => q.y));
+      const bottom = dst.reduce((m, r) => Math.max(m, r.y + r.h), 0);
+      for (const q of moved) { q.x = q.x - x0 + GRID * 2; q.y = q.y - y0 + bottom + GRID * 2; }
+    }
+    dst.push(...moved);
+  }
+  app.selected = null;
+  app.multi = [];
+  changed();
+  toast(`Moved ${ids.size > 1 ? ids.size + ' cards' : 'the card'} to ${viewName(app.config.views.find((v) => v.id === view)) || view}`);
 }
 
 export function isPlacedAnywhere(cardId) {
@@ -622,7 +658,14 @@ export function removeView(id) {
 // from where things were when the edit began (until it pauses for 2 s), so
 // typing "350" (via 3 and 35) doesn't drift.
 let fitBase = null, fitTimer;
-const zw = (z, l) => zoneWidth(z === 'sidebar' ? 'sidebar' : 'main', l);
+// How wide a zone is, for that view itself rather than the one on screen (#255): a view that
+// hides the sidebar gets the full width, and the sidebar is as wide as it's set to be.
+const zw = (z, l) => {
+  const side = l.sidebar.enabled ? (l.sidebar.side === 'top' ? l.width : Number(l.sidebar.width) || 0) : 0;
+  if (z === 'sidebar') return side;
+  const hides = !!app.config?.views.find((v) => v.id === z)?.no_sidebar;
+  return l.width - (l.sidebar.enabled && l.sidebar.side !== 'top' && !hides ? side : 0);
+};
 function refit(list, from, to) {
   const right = list.reduce((m, p) => Math.max(m, p.x + p.w), 0);
   const k = right > from ? (right > to ? to / (right + Math.max(0, Math.min(...list.map((p) => p.x)))) : 1)
@@ -638,10 +681,10 @@ export function setMainWidth(apply) {
   clearTimeout(fitTimer);
   const settle = () => (fitTimer = setTimeout(() => (zw('main', l) > 100 && (!l.sidebar.enabled || zw('sidebar', l) > 100) ? (fitBase = null) : settle()), 2000));
   settle();
-  if (fitBase?.l !== l) fitBase = { l, main: zw('main', l), sidebar: zw('sidebar', l), zones: $state.snapshot(l.zones) };
+  if (fitBase?.l !== l) fitBase = { l, from: Object.fromEntries(Object.keys(l.zones).map((z) => [z, zw(z, l)])), zones: $state.snapshot(l.zones) };
   apply(l);
   for (const [z, list] of Object.entries(fitBase.zones)) {
-    const from = fitBase[z === 'sidebar' ? 'sidebar' : 'main'], to = zw(z, l);
+    const from = fitBase.from[z], to = zw(z, l);
     if (l.zones[z] && from > 100 && to > 100) l.zones[z] = refit(list, from, to);
   }
   changed();
@@ -656,11 +699,10 @@ export function setSidebarSide(side) {
   if (side === was) return;
   ensureEditable();
   if (side !== 'top' && was !== 'top') { l.sidebar.side = side; changed(); return; }
-  const before = zoneWidth('main', l);
+  const before = Object.fromEntries(app.config.views.map((v) => [v.id, zw(v.id, l)]));
   l.sidebar.side = side;
   if (side === 'top') l.sidebar.height ??= 100;
-  const after = zoneWidth('main', l);
-  for (const v of app.config.views) if (l.zones[v.id]?.length && before > 100 && after > 100) l.zones[v.id] = refit(l.zones[v.id], before, after);
+  for (const v of app.config.views) { const after = zw(v.id, l); if (l.zones[v.id]?.length && before[v.id] > 100 && after > 100 && after !== before[v.id]) l.zones[v.id] = refit(l.zones[v.id], before[v.id], after); }
   const G = GRID * 2;
   const cards = [...(l.zones.sidebar || [])].sort((a, b) => a.y - b.y || a.x - b.x);
   if (side === 'top') {

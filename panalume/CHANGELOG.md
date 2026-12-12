@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.9
+
+- **Panalume 0.44.0 übernommen** (alle Neuerungen von 0.43.0 und 0.44.0, siehe unten). Fork-Änderungen bleiben: Klingel-Pop-up mit SIP-Ton/Sprechen und Klingelton, Doorbell-Karte, kein Einstellungs-Rädchen für Nicht-Admins.
+
 ## 0.42.0-tuer.8
 
 - **Klingelton am Tablet:** Beim Klingeln spielt das Gerät mit dem Pop-up einen Ton (WebAudio, keine Datei). Ton (Ding-Dong, Gong, Glocke, Westminster, Dreiklang), Lautstärke und An/Aus kommen aus Home Assistant (`input_select.klingelton_ton`, `input_number.klingelton_lautstarke`, `input_boolean.klingelton_tablets`; in der Visu unter System › Einstellungen › Türklingel). Pro Gerät stumm über `localStorage` `haus3d-ring-off`. Ohne die Helfer gelten die neuen Doorbell-Einstellungen „Klingelton am Gerät“, Wiederholungen und Lautstärke.
@@ -31,6 +35,46 @@
 
 - **Panalume 0.42.0 übernommen** (Banner aus Home Assistant, Activity-, Time-picker-, Chips-, Tibber-, Wetterwarnungs-, Luftqualitäts- und Tageslicht-Karte, Medien-Verbesserungen, Seitenleiste je Ansicht ausblendbar u. a. – siehe unten).
 - **Klingel-Pop-up im Panalume-Design:** Glas-Pop-up wie die Detail-Pop-ups, Kopf mit Klingel-Symbol (pulsiert beim Läuten) und Zeit, Live-Bild mit „LIVE“-Marke. Rechts der **Türöffner wie die Door-lock-Karte**: großer runder Knopf mit Schein, erstes Tippen färbt ihn orange und pulsiert („Nochmal tippen“), zweites öffnet („Geöffnet“, grün). Ton, Sprechen und Nachtlicht als Modus-Knöpfe darunter. Im Hochformat Bild oben, Bedienung darunter.
+## 0.44.0
+
+🎄 **The last update of the year.** We're taking a festive break, and the next update will be in January. Thanks for all your help in 2026, and wishing everyone a lovely break, however you spend it, and a happy new year!
+
+- **NAS card** (thanks, [@JizzMann](https://github.com/JizzMann)). Your NAS at a glance: its status, CPU, memory and temperature, network speed, each storage pool with how full it is, and each disk with its temperature. Made for UGREEN NAS, and it finds it by itself.
+- **Miele washing machines** (thanks, [@JizzMann](https://github.com/JizzMann)). The Washing machine card now fills itself in for a Miele washer, whatever language Home Assistant names its entities in, and the appliance cards understand Miele's states such as delayed start and rinse hold.
+- **Swipe between views** (thanks, [@laurie71](https://github.com/laurie71)). Turn it on for a device in **Layout** and a quick sideways swipe goes to the next or previous view, optionally going round from the last to the first. Swipes on sliders, buttons and maps are left alone.
+- **Double tap** (thanks, [@laurie71](https://github.com/laurie71)). Cards get a double-tap action next to tap and hold. Cards without one still respond to the first tap straight away.
+- **Navigation that stays put on phones** (thanks, [@JizzMann](https://github.com/JizzMann)). **Keep the navigation at the top while scrolling** in **Layout** pins it in a bar across the top of the automatic phone layout.
+- **Hide Home Assistant's sidebar** (thanks, [@thehandofchaos](https://github.com/thehandofchaos)). **Hide its sidebar too** in **Layout** hides Home Assistant's own menu as well as its header bar, so Panalume gets the whole screen. It comes back when you leave Panalume.
+- **Generator on the Power flow card** (thanks, [@sssakr](https://github.com/sssakr)). Add a backup generator, or any other source such as a wind turbine, with its own name, icon and sensors. It counts towards what the home is using.
+- **Weather backgrounds** (thanks, [@Pissbirne](https://github.com/Pissbirne)). A view's background, and the theme's page background, can be a template, so it can follow the weather. Each view also gets its own Custom CSS for moving layers, and animations now work in a card's own Custom CSS.
+- **Hide the unavailable count** (thanks, [@Pissbirne](https://github.com/Pissbirne)). An Area Status indicator can leave out things that are unavailable on purpose, such as a bulb behind a wall switch.
+- **Leave things out of the Activity card** (thanks, [@clarencedonath](https://github.com/clarencedonath)). Pick entities to leave out, or words such as `ssid`, so chatty things don't drown out the rest.
+- **Hybrid cars** (thanks, [@s3pulchr3](https://github.com/s3pulchr3)). The EV card can show the fuel range and the total range as well as the electric one.
+- **Power button on the Media player** (thanks, [@s3pulchr3](https://github.com/s3pulchr3)). An option to show it while something's playing, so the TV can be turned off from the card.
+- **Plugged in, whatever the car calls it** (thanks, [@s3pulchr3](https://github.com/s3pulchr3)). The EV card now understands "Connected" too.
+- **Blind and awning arrows** (thanks, [@amblh](https://github.com/amblh)). The Cover card's arrows now match Home Assistant's for awnings, screens, curtains, doors and gates.
+- **Card sizes kept on views without the sidebar** (thanks, [@Requeeeee](https://github.com/Requeeeee)). Starting to edit on one view could squeeze the full-width cards on a view that hides the sidebar, and save them that way. It doesn't any more.
+- **Fahrenheit on the Climate group card** (thanks, [@rmeaux](https://github.com/rmeaux)). − and + no longer try to set 35°; the card uses each thermostat's own limits.
+- **Typing a card's size** (thanks, [@JizzMann](https://github.com/JizzMann)). The Width and Height boxes no longer jump to 20 while you're typing.
+
+## 0.43.0
+
+- **Tide card** (thanks, [@lunarjpg](https://github.com/lunarjpg)). The tide at your beach: the height now and whether it's rising or falling, the next high and low tides, the sea temperature and wind, and a graph of up to 7 days with now marked on it. Made for the UK Hydrographic Office tides integration; other tide sensors that list their tide times work too. Metres or feet, °C or °F, and wind in mph, km/h, m/s or knots.
+- **Tide card with WorldTides** (thanks, [@DaveCBr](https://github.com/DaveCBr)). The Tide card also reads the WorldTides integration, for tides outside the UK: the height now, rising or falling, and the next high and low, measured from whichever datum you've set in WorldTides (MLLW, for example).
+- **Oil tank card** (thanks, [@dhcrees](https://github.com/dhcrees)). Heating oil in a picture of the tank, green, yellow or red at the levels you choose, with the litres left, the usage, roughly when it'll run out and when it was last read. Made for Kingspan's Watchman SENSiT, and it finds the tank by itself.
+- **Fridge card** (thanks, [@JizzMann](https://github.com/JizzMann)). The fridge and freezer temperatures with − and + to change them, the door with a warning when it's left open, and switches such as Express cool. Made for LG ThinQ fridges, and it finds them by itself.
+- **Area Status card** (thanks, [@Hollako](https://github.com/Hollako)). One area at a glance, with indicators such as lights on, temperature, motion and open doors, found automatically from the things in that area.
+- **Light effects** (thanks, [@j4mesw2](https://github.com/j4mesw2)). The Light card can show a picker for the light's own effects, with up to three favourites as buttons.
+- **Light card glow** (thanks, [@JizzMann](https://github.com/JizzMann)). The button-style layouts now glow in the light's colour like the full card, and the Icon layout can show the name above or below the icon.
+- **Hold on Picture elements** (thanks, [@jobjunire](https://github.com/jobjunire)). Each element has a hold action as well as a tap, so a light on a floorplan can switch on a tap and open its controls when you hold it.
+- **Saved styles** (thanks, [@8ctvfhjs59-ctrl](https://github.com/8ctvfhjs59-ctrl)). Copy a card's style and paste it onto another, or save it as a named style that any card can use, so changing it once changes them all (**Theme → Saved styles**).
+- **Card buttons** (thanks, [@8ctvfhjs59-ctrl](https://github.com/8ctvfhjs59-ctrl)). Clearer names, a new **Move to view**, and **Copy to layout** asks whether it's the same card (change one, both change) or a separate copy.
+- **Hidden corner for kiosks** (thanks, [@DaveCBr](https://github.com/DaveCBr)). Hide the edit pencil on a device, and press and hold the top-right corner to bring it and Home Assistant's header back, with an optional PIN.
+- **Music card** (thanks, [@DaveCBr](https://github.com/DaveCBr)). Speakers that are already playing something show it, and **Take over** moves them to what you're starting.
+- **Radio stations on the Music card** (thanks, [@Pissbirne](https://github.com/Pissbirne)). Tapping a station while a speaker is already playing now starts it straight away, instead of queueing it behind a stream that never ends.
+- **NOAA / NWS weather radar** (thanks, [@DaveCBr](https://github.com/DaveCBr)). The Weather radar card can use the US National Weather Service's own radar, sharper than RainViewer's and with a closer zoom.
+- **Home Assistant pages in the app** (thanks, [@h5mk2mtnhc-ux](https://github.com/h5mk2mtnhc-ux)). A Web page card showing one of Home Assistant's own dashboards now signs in inside the iPhone and Android apps, instead of staying on "Loading".
+- **Narrow navigation bars** show the icons on their own when there isn't room for the names, instead of cutting the names short.
 
 ## 0.42.0
 
