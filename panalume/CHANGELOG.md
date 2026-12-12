@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.13
+
+- Klingelton: Die Klingelton-Helfer werden jetzt mitgelesen (vorher galten ggf. nur die Doorbell-Standardwerte). Neu: `input_boolean.klingelton_tablets_nach_zeitplan` – ist er an, läuten die Tablets nur innerhalb `schedule.gong_zeiten` (wie der KNX-Gong); das Pop-up kommt immer.
+
 ## 0.44.0-tuer.12
 
 - „Ton“/„Sprechen“ ohne Mikrofon-Zugriff (Browser über http statt https) bleiben nicht mehr auf „Verbinde…“ hängen, sondern zeigen „Ton & Sprechen nur über HTTPS oder die HA-App“.

@@ -2,6 +2,7 @@
 // every screen that hasn't turned it off shows a full-screen pop-up with live video
 // from go2rtc (WebRTC Camera integration), Ton/Sprechen über einen SIP-Anruf (SIP Core), and buttons to
 // open the door or switch on the night light. Set up in Edit → Layout → Doorbell.
+import { RING_E } from './ringtone.js';
 import { app } from './config.svelte.js';
 
 export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', title: 'Tür', close_secs: 60, talk_secs: 180, talk_lock: 'input_boolean.doorbird_sprechen', sip_ext: '200', ringtone: true, ring_times: 2, ring_volume: 0.6 };
@@ -52,7 +53,8 @@ export function setDoorbellOffHere(off) {
 /** Entities the pop-up reads, so the dashboard subscribes to them. */
 export function doorbellEntities() {
   const d = doorbellConfig();
-  return [...(d ? [d.event, d.open, d.light] : []), popupConfig().talk_lock].filter(Boolean);
+  // dazu die Klingelton-Helfer (Ton, Lautstärke, An/Aus, Zeitplan), damit das Pop-up sie kennt
+  return [...(d ? [d.event, d.open, d.light] : []), popupConfig().talk_lock, ...Object.values(RING_E)].filter(Boolean);
 }
 
 // Whether the screensaver is covering the dashboard (set by the Screensaver), so live

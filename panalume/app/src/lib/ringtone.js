@@ -2,13 +2,14 @@
 // Einstellungen kommen aus Home Assistant (gelten für alle Tablets, in der Visu unter
 // System › Einstellungen › Türklingel): input_boolean.klingelton_tablets (an/aus),
 // input_select.klingelton_ton (Ton), input_number.klingelton_lautstarke (0–100 %).
+// input_boolean.klingelton_tablets_nach_zeitplan: nur innerhalb schedule.gong_zeiten läuten.
 // Pro Gerät stumm: localStorage 'haus3d-ring-off' = '1' (Visu: „Dieses Tablet“).
 // Gibt es die Helfer nicht, gelten die Doorbell-Einstellungen (ringtone/ring_volume/ring_times).
 //
 // Browser spielen Ton erst nach einer Berührung der Seite ab: beim ersten Tippen wird der
 // Audio-Kontext einmal freigeschaltet (unlockRing). In Fully Kiosk „Autoplay Audio“ erlauben.
 
-export const RING_E = { on: 'input_boolean.klingelton_tablets', tone: 'input_select.klingelton_ton', vol: 'input_number.klingelton_lautstarke' };
+export const RING_E = { on: 'input_boolean.klingelton_tablets', tone: 'input_select.klingelton_ton', vol: 'input_number.klingelton_lautstarke', bySched: 'input_boolean.klingelton_tablets_nach_zeitplan', sched: 'schedule.gong_zeiten' };
 export const RING_TONES = ['Ding-Dong', 'Gong', 'Glocke', 'Westminster', 'Dreiklang'];
 
 let ctx = null;
@@ -90,6 +91,9 @@ export function ringSettings(states, cfg = {}) {
   const on = states?.get?.(RING_E.on), tone = states?.get?.(RING_E.tone), vol = states?.get?.(RING_E.vol);
   if (on) {
     if (on.state !== 'on') return null;
+    // „Klingelton Tablets nach Zeitplan“: außerhalb der Gong-Zeiten still (Pop-up kommt trotzdem)
+    const bs = states.get(RING_E.bySched), sc = states.get(RING_E.sched);
+    if (bs?.state === 'on' && sc && sc.state !== 'on') return null;
     return { tone: tone?.state || 'Ding-Dong', volume: vol ? Number(vol.state) / 100 : 0.6, times: Number(cfg.ring_times) || 2 };
   }
   if (cfg.ringtone === false) return null;
