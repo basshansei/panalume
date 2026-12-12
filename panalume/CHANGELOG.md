@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.12
+
+- „Ton“/„Sprechen“ ohne Mikrofon-Zugriff (Browser über http statt https) bleiben nicht mehr auf „Verbinde…“ hängen, sondern zeigen „Ton & Sprechen nur über HTTPS oder die HA-App“.
+
 ## 0.44.0-tuer.11
 
 - Live-Bild: Die Websocket-Adresse wird jetzt mit der Anmeldung der Home-Assistant-Seite um Panalume signiert (dem angemeldeten Benutzer, wie bei der webrtc-camera-Karte), nicht mehr mit Panalumes App-Konto. Home Assistant 2026.12 weist vom App-Konto signierte Adressen beim Websocket ab.

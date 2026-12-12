@@ -101,6 +101,8 @@
     sip = await getSip();
     if (my !== callToken) return;
     if (!sip) { call = ''; callErr = 'SIP Core nicht geladen'; return; }
+    // Mikrofon gibt es im Browser nur über HTTPS oder in der HA-App – ohne kommt der Anruf nie zustande
+    { let md = null; try { md = window.top.navigator.mediaDevices; } catch {} if (!md?.getUserMedia) { call = ''; callErr = 'Ton & Sprechen nur über HTTPS oder die HA-App'; return; } }
     if (!(await ensureRegistered(sip))) { if (my === callToken) { call = ''; callErr = 'SIP nicht angemeldet – bitte neu laden'; } return; }
     if (my !== callToken) return;
     if (sip.RTCSession) { call = ''; callErr = 'Auf diesem Gerät läuft schon ein Anruf'; return; }
