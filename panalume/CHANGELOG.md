@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.42.0-tuer.8
+
+- **Klingelton am Tablet:** Beim Klingeln spielt das Gerät mit dem Pop-up einen Ton (WebAudio, keine Datei). Ton (Ding-Dong, Gong, Glocke, Westminster, Dreiklang), Lautstärke und An/Aus kommen aus Home Assistant (`input_select.klingelton_ton`, `input_number.klingelton_lautstarke`, `input_boolean.klingelton_tablets`; in der Visu unter System › Einstellungen › Türklingel). Pro Gerät stumm über `localStorage` `haus3d-ring-off`. Ohne die Helfer gelten die neuen Doorbell-Einstellungen „Klingelton am Gerät“, Wiederholungen und Lautstärke.
+- Der Ton endet beim Schließen des Pop-ups, bei „Ton“ und bei „Sprechen“. Probe über das Ereignis `panalume-ringtest` (die Visu nutzt das).
+
 ## 0.42.0-tuer.7
 
 - Aufgeräumt: Der alte Sprechweg über go2rtc (Mikrofon über WebRTC) ist entfernt; WebRTC liefert nur noch das Live-Bild, Ton und Sprechen laufen ausschließlich über SIP.

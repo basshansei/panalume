@@ -23,6 +23,9 @@
     { key: 'title', label: 'Title', type: 'text' },
     { key: 'close_secs', label: 'Close after (seconds without a touch, blank = never)', type: 'number', hint: 'Not while talking.' },
     { key: 'talk_secs', label: 'Stop talking after (seconds)', type: 'number' },
+    { key: 'ringtone', label: 'Klingelton am Gerät', type: 'bool', hint: 'Ton beim Klingeln, wenn das Pop-up aufgeht. Gibt es input_boolean.klingelton_tablets (Visu: System › Einstellungen › Türklingel), gelten Ton, Lautstärke und An/Aus von dort. In Fully Kiosk „Autoplay Audio“ erlauben.' },
+    { key: 'ring_times', label: 'Klingelton: Wiederholungen', type: 'number' },
+    { key: 'ring_volume', label: 'Klingelton: Lautstärke (0–1)', type: 'number' },
     { key: 'sip_ext', label: 'SIP-Nummer der Tür (SIP Core / Asterisk)', type: 'text', hint: 'Ton und Sprechen laufen als SIP-Anruf an diese Nummer, Standard 200 (DoorBird). Braucht die Integration SIP Core.' },
     { key: 'talk_lock', label: 'Talk lock (input_boolean, blank = none)', type: 'entity', domain: 'input_boolean', hint: 'On while one screen talks, so no second screen can talk at the same time. Default: input_boolean.doorbird_sprechen' },
   ];

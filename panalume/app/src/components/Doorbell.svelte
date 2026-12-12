@@ -9,6 +9,14 @@
   import { states, callService } from '../lib/ha.svelte.js';
   import { webrtc, pressFor } from '../lib/webrtc.js';
   import { getSip, ensureRegistered, remoteAudio, onSip, sipPossible } from '../lib/sip.js';
+  import { playRing, stopRing, unlockRing, ringSettings } from '../lib/ringtone.js';
+  unlockRing();
+  // Probe aus der Visu (System › Einstellungen › Türklingel): document-Ereignis 'panalume-ringtest', detail = {tone, volume}
+  $effect(() => {
+    const f = (e) => { const r = ringSettings(states, popupConfig()) || { tone: 'Ding-Dong', volume: 0.6 }; playRing({ ...r, times: 1, ...(e.detail || {}) }); };
+    document.addEventListener('panalume-ringtest', f);
+    return () => document.removeEventListener('panalume-ringtest', f);
+  });
   import { doorbell, doorbellConfig, popupConfig, openDoorbell, closeDoorbell, doorbellOffHere } from '../lib/doorbell.svelte.js';
 
   // Ring detection needs the pop-up switched on; an open pop-up (also from a card) uses popupConfig.
@@ -31,6 +39,8 @@
     if (types.length && !types.includes(s.attributes.event_type)) return;
     if (app.editing || doorbellOffHere()) return;
     openDoorbell('ring');
+    // Klingelton am Gerät (Layout → Doorbell → Ringtone)
+    { const r = ringSettings(states, d); if (r) playRing(r); }
   });
 
   // ---- Bild: WebRTC (nur Video) von go2rtc ----
@@ -123,6 +133,7 @@
   }
 
   function teardown() {
+    stopRing();
     clearTimeout(talkTimer);
     endCall();
     live?.stop();
@@ -145,6 +156,7 @@
   });
 
   function setSound(on) {
+    stopRing();
     sound = on;
     if (on && !call) startCall();
     applyAudio();
@@ -162,6 +174,7 @@
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
     touch();
+    stopRing();
     setTalk(true);
   }
   const talkUp = () => { if (talk) setTalk(false); };
