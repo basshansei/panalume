@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.18
+
+- Klingel-Pop-up: „Licht außen“ schaltet standardmäßig `light.licht_pool_aussen_nord` – die Lampe beim Eingang hängt am Kreis Pool Außen Nord.
+
 ## 0.44.0-tuer.17
 
 - Klingel-Pop-up: „Tür öffnen“ bleibt groß oben, darunter stehen die vier Knöpfe zwei mal zwei – Ton | Sprechen, Nachtlicht | Licht außen.
