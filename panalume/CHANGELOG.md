@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.15
+
+- Klingel-Pop-up: „Licht außen“ schaltet standardmäßig `light.licht_aussen_eingang` (Licht Außen Eingang). Wer unter Bearbeiten → Layout → Doorbell schon ein anderes Außenlicht gewählt hat, behält es.
+
 ## 0.44.0-tuer.14
 
 - Klingel-Pop-up: neuer Knopf **„Licht außen“** (schaltet das Außenlicht ein/aus, leuchtet, wenn es an ist). Einstellung „Außenlicht“ unter Bearbeiten → Layout → Doorbell, Standard `light.licht_pool_aussen_nord`. Ton, Sprechen, Nachtlicht und Licht außen stehen jetzt zwei mal zwei.
