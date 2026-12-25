@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.17
+
+- Klingel-Pop-up: „Tür öffnen“ bleibt groß oben, darunter stehen die vier Knöpfe zwei mal zwei – Ton | Sprechen, Nachtlicht | Licht außen.
+
 ## 0.44.0-tuer.16
 
 - Klingel-Pop-up: Die Knöpfe stehen wieder wie bisher in einer Reihe (die 2×2-Anordnung aus tuer.14 war nur fürs Handy-Panel gedacht). „Licht außen“ bleibt als zusätzlicher Knopf in der Reihe.

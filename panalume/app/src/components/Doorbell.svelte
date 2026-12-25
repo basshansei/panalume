@@ -337,7 +337,8 @@
   .big { margin-top: 8px; font-weight: 600; font-size: 1.2em; color: var(--c); }
   .hint { font-size: .82em; color: var(--muted, rgba(238,242,248,.6)); }
   /* Ton / Sprechen / Nachtlicht wie die Modus-Knöpfe der Panalume-Karten */
-  .row { display: flex; gap: 8px; }
+  /* Tür öffnen groß oben, darunter 2 × 2: Ton | Sprechen / Nachtlicht | Licht außen */
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .row button { flex: 1; min-width: 0; min-height: 76px; border: 0; border-radius: 16px; background: rgba(255,255,255,.07); color: var(--muted, rgba(238,242,248,.6)); font: inherit; font-size: .85em; font-weight: 500;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; -webkit-tap-highlight-color: transparent; user-select: none; transition: background .2s, color .2s; }
   .row button :global(svg) { color: var(--c); }
@@ -356,7 +357,7 @@
     .side { width: auto; flex-direction: row; }
     .opener { flex: 0 0 44%; padding: 12px 0; }
     .pad { width: min(110px, 60%); }
-    .row { flex: 1; flex-wrap: wrap; } .row button { flex-basis: 40%; }
+    .row { flex: 1; }
   }
   @keyframes fade { from { opacity: 0; } }
   @keyframes rise { from { transform: translateY(20px) scale(.97); opacity: 0; } }
