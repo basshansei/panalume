@@ -41,7 +41,7 @@
 {/if}
 
 <style>
-  .corner { position: fixed; top: 0; right: 0; width: 48px; height: 48px; z-index: 690; touch-action: none; -webkit-touch-callout: none; user-select: none; }
+  .corner { position: fixed; top: 0; right: 0; width: 16px; height: 16px; z-index: 690; touch-action: none; -webkit-touch-callout: none; user-select: none; }
   .pad-bg { position: fixed; inset: 0; z-index: 1900; background: rgba(0,0,0,.55); display: grid; place-items: center; }
   .pad { background: #161b25; border-radius: 20px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 16px; align-items: center; }
   .dots { display: flex; gap: 10px; height: 14px; }

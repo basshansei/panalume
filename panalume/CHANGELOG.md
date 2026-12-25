@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.19
+
+- Versteckte Ecke (Langdruck oben rechts im Kiosk-Modus) nur noch 16 × 16 px statt 48 × 48 px, damit sie das × der kleinen 3D-Karte der Visu darunter nicht verdeckt.
+
 ## 0.44.0-tuer.18
 
 - Klingel-Pop-up: „Licht außen“ schaltet standardmäßig `light.licht_pool_aussen_nord` – die Lampe beim Eingang hängt am Kreis Pool Außen Nord.
