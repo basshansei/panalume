@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.16
+
+- Klingel-Pop-up: Die Knöpfe stehen wieder wie bisher in einer Reihe (die 2×2-Anordnung aus tuer.14 war nur fürs Handy-Panel gedacht). „Licht außen“ bleibt als zusätzlicher Knopf in der Reihe.
+
 ## 0.44.0-tuer.15
 
 - Klingel-Pop-up: „Licht außen“ schaltet standardmäßig `light.licht_aussen_eingang` (Licht Außen Eingang). Wer unter Bearbeiten → Layout → Doorbell schon ein anderes Außenlicht gewählt hat, behält es.
