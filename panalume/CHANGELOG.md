@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.0-tuer.14
+
+- Klingel-Pop-up: neuer Knopf **„Licht außen“** (schaltet das Außenlicht ein/aus, leuchtet, wenn es an ist). Einstellung „Außenlicht“ unter Bearbeiten → Layout → Doorbell, Standard `light.licht_pool_aussen_nord`. Ton, Sprechen, Nachtlicht und Licht außen stehen jetzt zwei mal zwei.
+
 ## 0.44.0-tuer.13
 
 - Klingelton: Die Klingelton-Helfer werden jetzt mitgelesen (vorher galten ggf. nur die Doorbell-Standardwerte). Neu: `input_boolean.klingelton_tablets_nach_zeitplan` – ist er an, läuten die Tablets nur innerhalb `schedule.gong_zeiten` (wie der KNX-Gong); das Pop-up kommt immer.

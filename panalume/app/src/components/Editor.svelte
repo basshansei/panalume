@@ -20,6 +20,7 @@
     { key: 'stream', label: 'Camera stream (go2rtc name in the WebRTC Camera integration)', type: 'text', hint: 'e.g. doorbird. Nur das Live-Bild (ohne DoorBird-Ton, sonst ist die DoorBird für SIP belegt). Works inside Home Assistant (sidebar / app), not on the direct port.' },
     { key: 'open', label: 'Door opener (button, lock or switch)', type: 'entity', domain: ['button', 'input_button', 'lock', 'switch', 'script'] },
     { key: 'light', label: 'Night light (optional)', type: 'entity', domain: ['button', 'input_button', 'light', 'switch', 'script'] },
+    { key: 'outside_light', label: 'Außenlicht (optional)', type: 'entity', domain: ['light', 'switch'], hint: 'Knopf „Licht außen“ im Pop-up schaltet dieses Licht ein und aus.' },
     { key: 'title', label: 'Title', type: 'text' },
     { key: 'close_secs', label: 'Close after (seconds without a touch, blank = never)', type: 'number', hint: 'Not while talking.' },
     { key: 'talk_secs', label: 'Stop talking after (seconds)', type: 'number' },

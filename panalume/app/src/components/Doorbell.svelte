@@ -286,6 +286,12 @@
                 <Icon icon="mdi:weather-night" size="1.6em" /><span>Nachtlicht</span>
               </button>
             {/if}
+            {#if cfg.outside_light && states.get(cfg.outside_light)}
+              {@const lon = states.get(cfg.outside_light)?.state === 'on'}
+              <button class="yellow" class:on={lon} onclick={() => { touch(); callService(cfg.outside_light.split('.')[0], 'toggle', {}, { entity_id: cfg.outside_light }); }}>
+                <Icon icon={lon ? 'mdi:outdoor-lamp' : 'mdi:outdoor-lamp'} size="1.6em" /><span>{lon ? 'Licht außen an' : 'Licht außen'}</span>
+              </button>
+            {/if}
           </div>
         </div>
       </div>
@@ -331,14 +337,15 @@
   .big { margin-top: 8px; font-weight: 600; font-size: 1.2em; color: var(--c); }
   .hint { font-size: .82em; color: var(--muted, rgba(238,242,248,.6)); }
   /* Ton / Sprechen / Nachtlicht wie die Modus-Knöpfe der Panalume-Karten */
-  .row { display: flex; gap: 8px; }
+  /* 2 × 2: Ton | Sprechen / Nachtlicht | Licht außen */
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .row button { flex: 1; min-width: 0; min-height: 76px; border: 0; border-radius: 16px; background: rgba(255,255,255,.07); color: var(--muted, rgba(238,242,248,.6)); font: inherit; font-size: .85em; font-weight: 500;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; -webkit-tap-highlight-color: transparent; user-select: none; transition: background .2s, color .2s; }
   .row button :global(svg) { color: var(--c); }
   .row button:active:not(:disabled) { transform: scale(.96); }
   .row button:disabled { opacity: .4; }
   .row button.on { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--text, #eef2f8); font-weight: 600; }
-  .blue { --c: #7aa2ff; } .red { --c: #ff5f6e; } .amber { --c: #ffc861; }
+  .blue { --c: #7aa2ff; } .red { --c: #ff5f6e; } .amber { --c: #ffc861; } .yellow { --c: #f5c451; }
   .terr { font-size: .78em; color: #ff9aa4; font-weight: 500; line-height: 1.2; text-align: center; }
   .talk { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
   .red.on { animation: talk 1.4s ease-in-out infinite; }
@@ -350,7 +357,7 @@
     .side { width: auto; flex-direction: row; }
     .opener { flex: 0 0 44%; padding: 12px 0; }
     .pad { width: min(110px, 60%); }
-    .row { flex: 1; flex-wrap: wrap; } .row button { flex-basis: 40%; }
+    .row { flex: 1; }
   }
   @keyframes fade { from { opacity: 0; } }
   @keyframes rise { from { transform: translateY(20px) scale(.97); opacity: 0; } }

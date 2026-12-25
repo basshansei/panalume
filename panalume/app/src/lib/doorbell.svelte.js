@@ -5,7 +5,7 @@
 import { RING_E } from './ringtone.js';
 import { app } from './config.svelte.js';
 
-export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', title: 'Tür', close_secs: 60, talk_secs: 180, talk_lock: 'input_boolean.doorbird_sprechen', sip_ext: '200', ringtone: true, ring_times: 2, ring_volume: 0.6 };
+export const DOORBELL_DEFAULTS = { enabled: false, event: '', event_types: 'ring', stream: '', open: '', light: '', outside_light: 'light.licht_pool_aussen_nord', title: 'Tür', close_secs: 60, talk_secs: 180, talk_lock: 'input_boolean.doorbird_sprechen', sip_ext: '200', ringtone: true, ring_times: 2, ring_volume: 0.6 };
 
 /** The doorbell settings, with defaults filled in (null when it's not set up). */
 export function doorbellConfig() {
@@ -54,7 +54,7 @@ export function setDoorbellOffHere(off) {
 export function doorbellEntities() {
   const d = doorbellConfig();
   // dazu die Klingelton-Helfer (Ton, Lautstärke, An/Aus, Zeitplan), damit das Pop-up sie kennt
-  return [...(d ? [d.event, d.open, d.light] : []), popupConfig().talk_lock, ...Object.values(RING_E)].filter(Boolean);
+  return [...(d ? [d.event, d.open, d.light, d.outside_light] : []), popupConfig().outside_light, popupConfig().talk_lock, ...Object.values(RING_E)].filter(Boolean);
 }
 
 // Whether the screensaver is covering the dashboard (set by the Screensaver), so live
